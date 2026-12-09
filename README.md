@@ -57,10 +57,12 @@ into `data/public/rehab26/`:
 | `Error_types.csv` | 1 KB | `2f89da48c2c26b4868a59deaa4fb3ed9` |
 | `joint_names.txt` | 1 KB | `2d6999cedf3775d3e9dded2e87b8d035` |
 | `jointSequences-mediapipe.zip` | 686 MB | `303ba8e1c236ee52dac7c0b8ac23789f` |
-| `videos.zip` (fallback only) | 8.4 GB | `f21dc596f4ef84e21060a43a65c2f30b` |
+| `videos.zip` | 8.4 GB | `f21dc596f4ef84e21060a43a65c2f30b` |
 
-`videos.zip` is needed only if the released pose arrays fail the checks and the
-videos must be re-extracted.
+`videos.zip` is required for both pose routes. The released route uses it only to
+measure each selected stream's frame size, rotation and timing: `check-public`
+extracts just the selected ex6 members into `data/public/rehab26/videos/ex6/`.
+The re-extraction route uses the same files as its pose source.
 
 ```sh
 mkdir -p data/public/rehab26
@@ -68,6 +70,8 @@ cd data/public/rehab26
 for f in Segmentation.csv Segmentation.txt Error_types.csv joint_names.txt jointSequences-mediapipe.zip; do
   curl -fL -o "$f" "https://zenodo.org/records/23018128/files/$f?download=1"
 done
+# videos.zip is 8.4 GB; it is required for both pose routes.
+curl -fL -o videos.zip "https://zenodo.org/records/23018128/files/videos.zip?download=1"
 ```
 
 Verify the checksums. The values above were copied from the record; if in doubt,
@@ -80,6 +84,7 @@ cat > MD5SUMS <<'EOF'
 2f89da48c2c26b4868a59deaa4fb3ed9  Error_types.csv
 2d6999cedf3775d3e9dded2e87b8d035  joint_names.txt
 303ba8e1c236ee52dac7c0b8ac23789f  jointSequences-mediapipe.zip
+f21dc596f4ef84e21060a43a65c2f30b  videos.zip
 EOF
 # macOS
 while read -r sum f; do
@@ -92,6 +97,13 @@ md5sum -c MD5SUMS
 Every file must report `OK`. Re-download any mismatch. `check-public` checks
 the hashes again before use.
 
+**Deviation from the documented format.** The released 2D arrays hold normalized
+x/y in [0, 1] image coordinates, not pixels as the record states, and missing
+detections are all-zero rows, not NaN. The pipeline converts zero rows to NaN and
+rescales each stream by its measured displayed width and height. The audit
+records this deviation. A stream whose values fall outside the normalized range
+is rejected rather than rescaled again.
+
 The dataset is licensed CC BY-NC 4.0.
 
 ## Storage layout
@@ -102,7 +114,7 @@ the team.
 
 | Path | Contents | Access |
 | --- | --- | --- |
-| `data/public/rehab26/` | Official release metadata, pose archive, and `videos.zip` if needed | Public source, not redistributed |
+| `data/public/rehab26/` | Official release metadata, pose archive, and `videos.zip` | Public source, not redistributed |
 | `data/local/admin/` | Consent forms, participant key, course correspondence | **Private** |
 | `data/local/pilot/` | `sessions.csv`, `reps.csv`, pilot videos, annotation material | **Private** |
 | `data/local/final/` | `sessions.csv`, `reps.csv`, test videos, annotation material, `capture_lock.json` | **Private** |
