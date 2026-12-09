@@ -1,6 +1,23 @@
 schema: spec-driven
 
 # Project context (optional)
+context: |
+  KineLift is a UIUC CS 441 course project due Sunday, December 13, 2026, 11:59 p.m. Central.
+  Source of truth for the work: ../planning/kinelift_implementation_plan.md (paths relative to this codebase folder).
+  Order of work and dependencies: openspec/ROADMAP.md.
+  Two team members share this change set. Put shared decisions in the artifacts, not in chat.
+  Label convention: semantic label 1 = correct, 0 = incorrect. p = probability of incorrect.
+  The released REHAB26 2D poses are normalized [0,1] coordinates, not the documented pixels. This deviation is recorded in build-data-pose-features; do not treat it as a new finding.
+  Final participant data, videos, observed labels and individual predictions stay local and must never be committed or sent to an outside service.
+  No model may read final data or final metrics before the freeze in 05-train-freeze-model.
+  Results are not final until 08-run-frozen-evaluation verifies them. Negative or inconclusive results are valid outcomes.
+
+# Per-artifact rules (optional)
+rules:
+  tasks:
+    - Start every tasks.md with a "0. Preflight" section. Each preflight check is a runnable command that must pass before the change continues.
+    - Every task ends with a Verify line stating a concrete, checkable result.
+    - Do not name a function as existing unless it is in the code now or is named in that change's own tasks.
 # Add only constraints that should guide OpenSpec artifacts and workflows.
 # Include constraints an agent cannot infer by reading the code.
 # Keep general project documentation and discoverable codebase facts out.
