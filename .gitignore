@@ -1,0 +1,10 @@
+# Private and generated data: videos, poses, manifests, consent, predictions.
+data/
+results/
+
+# Environment and caches
+.venv/
+__pycache__/
+*.py[cod]
+
+.DS_Store

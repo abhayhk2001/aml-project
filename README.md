@@ -1,0 +1,155 @@
+# KineLift
+
+Does repetition history improve squat form assessment? KineLift is a command-line
+proof of concept that scores manually segmented, single-view bodyweight squats.
+It compares a model that uses the current rep alone with one that also uses the
+person's three previous reps. Models are trained on the public REHAB26-ViewAngles
+dataset and evaluated once on our own consented recordings.
+
+All commands run from this directory (the project root).
+
+## Setup
+
+Requires Python 3.12. The pinned environment was resolved on macOS ARM64.
+
+```sh
+python3.12 -m venv .venv
+source .venv/bin/activate
+python -m pip install -r requirements.txt
+python -m src --help
+```
+
+Check the install:
+
+```sh
+python -c "import mediapipe, numpy, cv2, sklearn, matplotlib"
+python -m pip list | grep -i opencv   # must show only opencv-contrib-python 4.11.0.86
+```
+
+`requirements.txt` lists the five direct pins first, followed by the rest of the
+resolved environment. Do not install another OpenCV package (`opencv-python`,
+`opencv-python-headless`) alongside it. Plots use a headless Matplotlib backend.
+
+`pip check` reports `mediapipe 0.10.20 is not supported on this platform` on
+macOS ARM64. This is a false positive caused by the wheel's platform tag; the
+package installs and imports correctly.
+
+### FFmpeg (capture machine)
+
+The capture machine needs FFmpeg and FFprobe built with libx264, used to check
+frame timing and to normalize local videos to constant 30 fps.
+
+```sh
+brew install ffmpeg          # macOS; on Debian/Ubuntu: sudo apt install ffmpeg
+ffprobe -version
+ffmpeg -hide_banner -encoders | grep libx264
+```
+
+## Public data: REHAB26-ViewAngles
+
+Download these files from the [Zenodo record 23018128](https://zenodo.org/records/23018128)
+into `data/public/rehab26/`:
+
+| File | Size | MD5 |
+| --- | ---: | --- |
+| `Segmentation.csv` | 83 KB | `3d1cf6b552f60ef03eb8f5db977c139f` |
+| `Segmentation.txt` | 2 KB | `502475f709390d96b599da65fa45ffd3` |
+| `Error_types.csv` | 1 KB | `2f89da48c2c26b4868a59deaa4fb3ed9` |
+| `joint_names.txt` | 1 KB | `2d6999cedf3775d3e9dded2e87b8d035` |
+| `jointSequences-mediapipe.zip` | 686 MB | `303ba8e1c236ee52dac7c0b8ac23789f` |
+| `videos.zip` (fallback only) | 8.4 GB | `f21dc596f4ef84e21060a43a65c2f30b` |
+
+`videos.zip` is needed only if the released pose arrays fail the checks and the
+videos must be re-extracted.
+
+```sh
+mkdir -p data/public/rehab26
+cd data/public/rehab26
+for f in Segmentation.csv Segmentation.txt Error_types.csv joint_names.txt jointSequences-mediapipe.zip; do
+  curl -fL -o "$f" "https://zenodo.org/records/23018128/files/$f?download=1"
+done
+```
+
+Verify the checksums. The values above were copied from the record; if in doubt,
+compare against the MD5s shown on the record page.
+
+```sh
+cat > MD5SUMS <<'EOF'
+3d1cf6b552f60ef03eb8f5db977c139f  Segmentation.csv
+502475f709390d96b599da65fa45ffd3  Segmentation.txt
+2f89da48c2c26b4868a59deaa4fb3ed9  Error_types.csv
+2d6999cedf3775d3e9dded2e87b8d035  joint_names.txt
+303ba8e1c236ee52dac7c0b8ac23789f  jointSequences-mediapipe.zip
+EOF
+# macOS
+while read -r sum f; do
+  [ "$(md5 -q "$f")" = "$sum" ] && echo "OK       $f" || echo "MISMATCH $f"
+done < MD5SUMS
+# Linux
+md5sum -c MD5SUMS
+```
+
+Every file must report `OK`. Re-download any mismatch. `check-public` checks
+the hashes again before use.
+
+The dataset is licensed CC BY-NC 4.0.
+
+## Storage layout
+
+`data/` and `results/` are ignored by git. Paths marked **private** must stay on
+team-controlled storage and must never be committed, uploaded or shared outside
+the team.
+
+| Path | Contents | Access |
+| --- | --- | --- |
+| `data/public/rehab26/` | Official release metadata, pose archive, and `videos.zip` if needed | Public source, not redistributed |
+| `data/local/admin/` | Consent forms, participant key, course correspondence | **Private** |
+| `data/local/pilot/` | `sessions.csv`, `reps.csv`, pilot videos, annotation material | **Private** |
+| `data/local/final/` | `sessions.csv`, `reps.csv`, test videos, annotation material, `capture_lock.json` | **Private** |
+| `data/derived/pilot/` | `features.csv`, `qc.json`, `landmark_check.png` | **Private** |
+| `data/derived/public/` | `features.csv`, `qc.json` | Team |
+| `data/derived/final/` | `features.csv`, `qc.json` | **Private** (capture staff only until freeze) |
+| `results/public/` | `file_audit.json` | Team |
+| `results/public/model/` | `cv.csv`, `freeze.json`, `bundle.pkl` | Team |
+| `results/final/` | `predictions.csv`, `metrics.csv`, `coverage.csv`, `summary.json`, `person_deltas.png`, `transitions.png` | **Private** (per-person predictions); only approved aggregates go in the report |
+
+Commands create these directories as needed. Publish only code, tests, this
+README, `requirements.txt`, the capture protocol, public dataset references and
+approved report aggregates. Show any participant example only with that
+person's specific permission.
+
+## Commands
+
+Run the setup commands first, then the rest as their inputs become available:
+
+```sh
+python -m unittest discover -s tests
+python -m src features --split pilot
+# Use the pilot-approved angle (35, 45 or 55) and pose source.
+python -m src check-public --view 45 --pose-source released
+python -m src features --split public
+python -m src features --split final
+python -m src features --split final --lock-capture
+python -m src train
+python -m src evaluate
+```
+
+| Command | What it does |
+| --- | --- |
+| `check-public --view DEG --pose-source {released,reextract}` | Validates the public release files and writes `results/public/file_audit.json` |
+| `features --split {pilot,public,final}` | Builds per-rep features and QC under `data/derived/<split>/` |
+| `features --split final --lock-capture` | Writes `data/local/final/capture_lock.json`, hashing the final manifests and videos (final split only) |
+| `train` | Selects models by leave-one-person-out on public data and freezes them in `results/public/model/` |
+| `evaluate` | Scores the locked test set once and writes `results/final/` |
+
+Each command exits nonzero on failure and names the failing path or rep key.
+Commands whose module is not yet implemented exit nonzero and name the missing
+module.
+
+## Tests
+
+```sh
+python -m unittest discover -s tests
+```
+
+Tests need no videos, no `data/` directory and no network.

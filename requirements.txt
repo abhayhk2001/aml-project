@@ -1,0 +1,36 @@
+# KineLift environment: Python 3.12.
+#
+# Direct dependencies (the versions the plan fixes).
+mediapipe==0.10.20
+numpy==1.26.4
+opencv-contrib-python==4.11.0.86
+scikit-learn==1.6.1
+matplotlib==3.10.0
+
+# Resolved transitive dependencies: `pip freeze` of the reference macOS ARM64
+# run (Python 3.12.7), minus the direct pins listed above.
+absl-py==2.5.1
+attrs==26.1.0
+cffi==2.1.1
+cloudpickle==3.1.3
+contourpy==1.3.3
+cycler==0.12.1
+flatbuffers==25.12.19
+fonttools==4.69.1
+jax==0.7.1
+jaxlib==0.7.1
+joblib==1.6.0
+kiwisolver==1.5.1
+ml_dtypes==0.5.4
+opt_einsum==3.4.0
+packaging==26.4
+pillow==13.0.0
+protobuf==4.25.9
+pycparser==3.12
+pyparsing==3.3.3
+python-dateutil==4.0.0
+scipy==1.17.1
+sentencepiece==0.2.3
+sounddevice==0.5.6
+threadpoolctl==3.8.0
+tzdata==2026.6
