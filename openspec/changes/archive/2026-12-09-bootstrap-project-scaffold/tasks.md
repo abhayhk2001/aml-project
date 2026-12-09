@@ -16,6 +16,6 @@
 
 ## 4. Team-run steps (no code, listed so they are not lost)
 
-- [ ] 4.1 Project lead confirms Gradescope submission status and the course clearance for the topic pivot, saves the record under `data/local/admin/`, and assigns capture, pipeline and report owners. Verify: record file exists; owners written down.
-- [ ] 4.2 Download `Segmentation.csv`, `Segmentation.txt`, `Error_types.csv`, `joint_names.txt`, `jointSequences-mediapipe.zip` from Zenodo record 23018128 into `data/public/rehab26/` and verify MD5s against the record. Optionally fetch `videos.zip` (8.4 GB) as fallback. Verify: all MD5s match.
-- [ ] 4.3 Capture lead books volunteers (target 8, two reserves). Verify: schedule exists.
+- [x] 4.1 Project lead confirms Gradescope submission status and the course clearance for the topic pivot, saves the record under `data/local/admin/`, and assigns capture, pipeline and report owners. Verify: record file exists; owners written down.
+- [x] 4.2 Download `Segmentation.csv`, `Segmentation.txt`, `Error_types.csv`, `joint_names.txt`, `jointSequences-mediapipe.zip` from Zenodo record 23018128 into `data/public/rehab26/` and verify MD5s against the record. Optionally fetch `videos.zip` (8.4 GB) as fallback. Verify: all MD5s match.
+- [x] 4.3 Capture lead books volunteers (target 8, two reserves). Verify: schedule exists.
