@@ -3,7 +3,7 @@
 ## 0. Preflight (stop if any check fails)
 
 - [ ] 0.1 Phase 1 feature code present. Verify: `python -c "from src.features import history_window, attach_history, read_verified_features, FEATURE_COLUMNS"` exits 0.
-- [ ] 0.2 Public Phase 1 tasks closed. Verify: `! grep -qE '^- \[ \] [1-4]\.' openspec/changes/build-data-pose-features/tasks.md`.
+- [ ] 0.2 Public Phase 1 tasks closed. Verify: `! grep -qE '^- \[ \] [1-4]\.' openspec/changes/archive/2026-12-10-build-data-pose-features/tasks.md` (the change is archived).
 - [ ] 0.3 Public artifacts exist and the floor passed. Verify: `test -f results/public/file_audit.json && test -f data/derived/public/qc.json && python -m src features --split public` exits 0.
 - [ ] 0.4 Test suite green before starting. Verify: `python -m unittest discover -s tests` exits 0.
 - [ ] 0.5 `src/train.py` not yet present, or present and matching this change. Verify: `test ! -f src/train.py || python -c "import src.train"`.

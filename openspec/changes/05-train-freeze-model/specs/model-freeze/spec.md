@@ -25,7 +25,7 @@ The command SHALL refit `current`, `history` and `history_only` on the matching 
 - **THEN** the command does not open them and the freeze record lists no final file except the lock hash
 
 ### Requirement: Bundle and freeze record
-`bundle.pkl` SHALL contain the pipelines under `current`, `history` and `history_only`, with their thresholds, smoothing setting, sampler, summary, exact feature list, seed, class convention, trial and cohort counts, selected angle and pose route. `freeze.json` SHALL record those settings, the Python version, the sorted installed package versions, the UTC freeze time, and a SHA-256 map keyed by project-relative path for `requirements.txt`, the seven `src/*.py` files, `results/public/file_audit.json`, the public `features.csv` and `qc.json`, the pilot `sessions.csv`, the final `capture_lock.json`, and `cv.csv` and `bundle.pkl`.
+`bundle.pkl` SHALL contain the pipelines under `current`, `history` and `history_only`, with their thresholds, smoothing setting, sampler, summary, exact feature list, seed, class convention, trial and cohort counts, selected angle and pose route. `freeze.json` SHALL record those settings, the Python version, the sorted installed package versions, the UTC freeze time, and a SHA-256 map keyed by project-relative path for `requirements.txt`, the seven `src/*.py` files (`__init__`, `__main__`, `data`, `pose`, `features`, `train`, `evaluate`), `results/public/file_audit.json`, the public `features.csv` and `qc.json`, the final `capture_lock.json`, and `cv.csv` and `bundle.pkl`.
 
 #### Scenario: Hash map completeness
 - **WHEN** `freeze.json` is written

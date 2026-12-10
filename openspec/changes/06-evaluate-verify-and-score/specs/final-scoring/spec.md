@@ -24,12 +24,12 @@ Released public poses and video-extracted final poses SHALL each be validated ag
 - **WHEN** the public side uses released poses and the final side uses video extraction
 - **THEN** no extractor-setting equality is required across the two sides
 
-### Requirement: Participant disjointness
-Every final participant ID SHALL be absent from the selected pilot `sessions.csv`. Any overlap SHALL exit nonzero naming the participant.
+### Requirement: Pilot overlap disclosure
+The pilot volunteer MAY appear in the final set (project-lead decision, 2026-12-10). No pilot manifest is read. The overlap SHALL be disclosed in the report from `docs/capture_protocol.md`.
 
-#### Scenario: Shared participant
-- **WHEN** a final participant also appears in the pilot manifest
-- **THEN** the command exits nonzero and writes no predictions
+#### Scenario: Pilot volunteer scored
+- **WHEN** the pilot volunteer's final session is in the score set
+- **THEN** it is scored like any other session, and the report names the overlap as a limitation
 
 ### Requirement: Score set
 The score set SHALL be reps 4–19 that have accepted current pose and all three immediate preceding accepted vectors. The score set SHALL be determined without observed labels. All four models SHALL be scored on every score-set rep, including unlabeled reps.

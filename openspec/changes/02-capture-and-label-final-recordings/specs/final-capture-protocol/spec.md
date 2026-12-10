@@ -7,15 +7,15 @@ Define how the self-recorded final test set is recruited, recorded, labeled and 
 ## ADDED Requirements
 
 ### Requirement: Consent and participant identity
-Every recorded participant SHALL have written consent recorded under `data/local/admin/` before any recording starts. Participant IDs SHALL be stable project-wide and SHALL NOT match any pilot participant in `data/local/pilot/sessions.csv`.
+Every recorded participant SHALL have written consent recorded under `data/local/admin/` before any recording starts. Participant IDs SHALL be stable project-wide. The pilot volunteer MAY take part in the final set (project-lead decision, 2026-12-10); this SHALL be recorded in `docs/capture_protocol.md` and disclosed as a limitation in the report.
 
 #### Scenario: Recording without consent
 - **WHEN** a participant has no consent record dated before their first recording
 - **THEN** the session is not entered into `sessions.csv`
 
-#### Scenario: Participant also in pilot
-- **WHEN** a final participant ID appears in the pilot manifest
-- **THEN** the session is excluded and the exclusion is recorded in the admin log
+#### Scenario: Pilot volunteer also in final set
+- **WHEN** the pilot volunteer records a final session
+- **THEN** the session is kept, its participant ID is listed in `docs/capture_protocol.md` as the pilot volunteer, and the report states that one final participant also recorded the pilot takes
 
 ### Requirement: Session assignment and continuity
 The first eight usable recordings SHALL be assigned in blocks of four to `(A, shallow)`, `(B, shallow)`, `(A, inward)`, `(B, inward)`. Each recording SHALL be one continuous 19-rep take. Only the first protocol-valid complete take per person SHALL be included. A reserve replacing a void recording SHALL take the same assignment.

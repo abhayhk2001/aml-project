@@ -2,7 +2,7 @@
 
 ## Context
 
-`src/features.py` already provides `history_window(rows_by_key, key)`, `attach_history`, `read_verified_features(split)` and `FEATURE_COLUMNS`. The public split has 554 reps, 388 supervised targets and 223 with three predecessors (plan §4.1). This change adds the training-side modules on top of those.
+`src/features.py` already provides `history_window(rows_by_key, key)`, `attach_history`, `read_verified_features(split)` and `FEATURE_COLUMNS`. The public split has 554 reps, 388 supervised targets and 223 with three predecessors (plan §4.1). Those counts precede pose checks. At the locked 35° view with released poses, 527 reps are pose-valid and the cohort after pose and history is 194 targets (100 correct, 94 incorrect; 47 shallow, 47 inward). The smallest person is Terka, with 16 per class. The smallest group has 4 pose-valid reps, so the order-blind draw (3 reps excluding the target) always has enough candidates. This change adds the training-side modules on top of those.
 
 ## Decisions
 

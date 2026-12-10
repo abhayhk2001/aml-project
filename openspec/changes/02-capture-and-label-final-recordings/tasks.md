@@ -2,7 +2,7 @@
 
 ## 0. Preflight (stop if any check fails)
 
-- [ ] 0.1 Pilot gate passed and angle locked. Verify: `python -m src features --split pilot` exits 0, and `! grep -q 'Locked angle:\*\* PENDING' docs/capture_protocol.md` exits 0.
+- [x] 0.1 Angle locked. Verify: `! grep -q 'Locked angle:\*\* PENDING' docs/capture_protocol.md` exits 0. _(Deviation, 2026-12-10: the pilot gate did not pass at any angle; the project lead locked 35° without re-piloting. Task 2.0 replaces the gate check. See `docs/capture_protocol.md` §Gate deviation.)_
 - [ ] 0.2 Upstream team task closed. Verify: `! grep -qE '^- \[ \] (5\.3|7\.2)' openspec/changes/build-data-pose-features/tasks.md`. If it fails, finish `build-data-pose-features` 5.3 first.
 - [ ] 0.3 Final-split and lock code present. Verify: `python -c "from src.features import lock_capture, run"` exits 0.
 - [ ] 0.4 Consent folder exists. Verify: `test -d data/local/admin`.
@@ -14,6 +14,7 @@
 
 ## 2. Recording
 
+- [ ] 2.0 First-session pose check (replaces the pilot gate). Record the first participant only, segment the take, and run `python -m src features --split final` (pose validity does not need observed labels; use `ambiguous` with bounds as placeholders if labels are not ready). Verify: in `data/derived/final/features.csv`, at least 14 of reps 4–19 have `feature_status=ok` together with their three immediate predecessors. If not, correct framing (both knees and ankles visible, upright torso) and repeat before recording anyone else.
 - [ ] 2.1 Record each session under the locked setup, continuous, 30 fps. Verify: every `sessions.csv` row has `fps=30` and `view_deg` equal to the locked angle.
 - [ ] 2.2 Replace void or incomplete takes from the reserves in the same block. Verify: block counts (A-shallow, B-shallow, A-inward, B-inward) differ by at most one.
 

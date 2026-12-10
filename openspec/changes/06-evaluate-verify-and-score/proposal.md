@@ -6,7 +6,7 @@ Before the single final evaluation, the scorer must prove that the model, the co
 
 ## What Changes
 
-- Implement provenance verification in `src/evaluate.py` that runs before the local bundle is deserialized: freeze hash map, recorded environment, capture-lock rehash, final QC match (view, source hashes, package versions, feature and coordinate conventions) and participant disjointness from the pilot manifest.
+- Implement provenance verification in `src/evaluate.py` that runs before the local bundle is deserialized: freeze hash map, recorded environment, capture-lock rehash, final QC match (view, source hashes, package versions, feature and coordinate conventions).
 - Implement the score set (reps 4–19 with accepted current pose and three accepted predecessors, chosen without observed labels), the comparison set (known observed current label), and the fallback rule (accepted current vector outside the score set receives `current` only, with `fallback=1`).
 - Score all four models for the score set, including unlabeled reps.
 - Write `predictions.csv` and `coverage.csv` with the specified columns and the attrition order.

@@ -10,7 +10,7 @@
 ## 1. Provenance
 
 - [ ] 1.1 Implement `verify_provenance(freeze_dir, final_dir)` covering the freeze hash map, environment, capture-lock rehash and QC match. Verify: tests show a tampered bundle, a stale QC and a changed video each exit nonzero naming the path, and `bundle.pkl` is never opened on failure (path-tracking wrapper).
-- [ ] 1.2 Implement the pilot disjointness check. Verify: a fixture where a final ID appears in pilot `sessions.csv` fails with that ID.
+- [x] 1.2 ~~Pilot disjointness check~~ dropped (2026-12-10): the pilot volunteer is allowed in the final set and disclosed in the report; no pilot manifest exists.
 
 ## 2. Scoring rules
 

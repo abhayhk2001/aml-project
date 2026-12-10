@@ -1,18 +1,26 @@
 # KineLift capture protocol
 
-Status: **draft, pilot not yet recorded.** Fields marked `PENDING` are filled in by the capture lead from the pilot (task 5.3). The locked angle here must equal the `--view` passed to `check-public` and recorded in `data/local/final/sessions.csv`.
+Status: **angle locked at 35° by project-lead decision on 2026-12-10, without a passing pilot gate** (see Gate deviation below). Fields still marked `PENDING` are filled in by the capture lead at the first final session. The locked angle here must equal the `--view` passed to `check-public` and recorded in `data/local/final/sessions.csv`.
 
 ## Pilot angle decisions
 
 | Attempt | Angle | Result (pass/fail) | Gate counts (valid targets of 16, categories present) | Notes |
 | --- | --- | --- | --- | --- |
-| 1 | 45° | PENDING | PENDING | PENDING |
-| 2 (if needed) | 35° | PENDING | PENDING | PENDING |
-| 3 (if needed) | 55° | PENDING | PENDING | PENDING |
+| 1 | 45° | fail | at most 5 of 16 (pose only, before labels) | 15 of 19 reps pose-valid. Reps 2, 5: far knee/ankle visibility < 0.5 for 9–12 consecutive frames at the bottom (`long_invalid_run`). Reps 10, 12: `no_two_phases`; rep 19 bottom picked at a standing frame. |
+| 2 | 35° | fail | at most 9 of 16 (pose only, before labels) | 15 of 19 reps pose-valid. Reps 2, 4, 7 (instructed inward): far leg occluded (`low_valid_fraction` / `long_invalid_run`). Rep 3 (shallow): `no_two_phases`. |
+| 3 | 55° | fail | 0 of 16 | Far leg occluded through most reps; 1 of 19 reps pose-valid. |
+
+All three takes were recorded on 2026-12-10 by one volunteer (`data/pilot/35.MOV`, `45.MOV`, `55.MOV`), 19 reps each, arm A with first fault shallow. Gate ceilings were computed from pose validity alone; observed labels were not annotated because no angle could reach 14 of 16.
+
+**Failure causes.** (1) At the bottom of inward reps the far knee and ankle are occluded, so visibility drops below 0.5. (2) On shallow reps with a strong forward lean, the 2D torso length shrinks roughly as fast as the hip drops, so `q = (ankle.y - hip.y) / torso` barely changes and the bottom is not found.
+
+**Gate deviation.** The project lead locked 35° (best of the three) without re-piloting, under deadline pressure. The feature definitions are unchanged. Mitigations for final capture: participants keep the torso upright, and the camera is framed so that both knees and ankles stay visible throughout, including on inward reps. The first final session is run through `features --split final` and checked for pose validity before any further participant is recorded; if it shows the same failures, framing is corrected before continuing.
 
 Only the first passing angle is locked. One framing correction and repeat at a failed angle is allowed while the volunteer is comfortable. If no angle passes, final capture pauses for a scope decision.
 
-**Locked angle:** PENDING (35, 45 or 55)
+**Locked angle:** 35° (project-lead decision, 2026-12-10; pilot gate not passed, see above)
+
+**Pilot volunteer in the final set.** The pilot volunteer also records a final session (project-lead decision, 2026-12-10). The pilot takes were not annotated or used to tune any model or threshold, but the camera set-up was chosen from them. Pilot volunteer's final participant ID: PENDING. Disclose this as a limitation in the report.
 
 ## Set-up
 
@@ -55,11 +63,11 @@ Local video must be one upright stream at constant 30 fps. `features` rejects an
 ffmpeg -i <input> -map 0:v:0 -vf fps=30 -c:v libx264 -pix_fmt yuv420p -an <output>
 ```
 
-Normalization is applied before annotation, so `reps.csv` frame indices refer to the normalized file. Record here any normalized file and the FFmpeg version: PENDING.
+Normalization is applied before annotation, so `reps.csv` frame indices refer to the normalized file. Record here any normalized file and the FFmpeg version: pilot takes normalized with FFmpeg 9.1 to `data/local/pilot/pilot_{35,45,55}.norm.mp4` (iPhone source: rotation -90, variable frame rate, audio).
 
 ## Public overlay check
 
-`check-public --pose-source released` writes one overlay per selected stream to `data/derived/public/overlay_<stream>.png`. Check that the landmarks sit on the hips, knees and ankles in each one, and record the result here: PENDING (not yet run; needs `videos.zip`).
+`check-public --pose-source released` writes one overlay per selected stream to `data/derived/public/overlay_<stream>.png`. Check that the landmarks sit on the hips, knees and ankles in each one, and record the result here: 2026-12-10, `--view 35 --pose-source released`: 15 overlays (cam1, cam2 and cam3 for each of 5 people). Spot-checked Vasil cam3 and Terka cam1; landmarks sit on hips, knees and ankles. An earlier 45° run (10 overlays) also passed.
 
 ## Manifest column reference
 

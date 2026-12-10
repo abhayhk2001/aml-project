@@ -7,6 +7,7 @@
 - [ ] 0.3 Capture lock exists and the final capture is closed. Verify: `test -f data/local/final/capture_lock.json` and `! grep -q '\[ \]' openspec/changes/02-capture-and-label-final-recordings/tasks.md`.
 - [ ] 0.4 No freeze yet, or the freeze is intentionally being recreated. Verify: `test ! -d results/public/model`.
 - [ ] 0.5 Test suite green. Verify: `python -m unittest discover -s tests` exits 0.
+- [ ] 0.6 `src/evaluate.py` present, so the freeze hashes the scorer that `08` will run. Verify: `test -f src/evaluate.py` (from `06-evaluate-verify-and-score`). The pilot `sessions.csv` is not hashed: the pilot gate was waived on 2026-12-10 and no pilot manifest exists.
 
 ## 1. Provenance and refit
 
