@@ -1,14 +1,19 @@
-"""Phase 3 part 1: public cohort, history, order-blind draw, model inputs and the fixed logistic pipeline.
+"""Phase 3: public cohort, history, order-blind draw, model inputs, the fixed logistic pipeline,
+and leave-one-person-out (LOPO) model selection.
 
-Selection (LOPO) and freezing import these functions unchanged. Rows are the dicts from
+Freezing imports these functions unchanged. Rows are the dicts from
 `src.features.read_verified_features`. Semantic label: 1 = correct, 0 = incorrect.
 """
 
 from __future__ import annotations
 
+import csv
 import hashlib
+import io
+import json
 import warnings
 from collections import defaultdict
+from itertools import product
 
 import numpy as np
 from sklearn.exceptions import ConvergenceWarning
@@ -18,7 +23,9 @@ from sklearn.pipeline import Pipeline
 from sklearn.preprocessing import StandardScaler
 
 from src import ValidationError
-from src.features import FEATURE_COLUMNS, FLOOR_PER_CLASS, attach_history, row_key
+from src.data import ROOT, atomic_publish
+from src.features import (BASE_FEATURES, FEATURE_COLUMNS, FLOOR_PER_CLASS, attach_history,
+                          read_verified_features, row_key)
 
 SEED = 441
 DRAW_SIZE = 3
@@ -55,7 +62,7 @@ def build_cohort(rows: list) -> dict:
         ok = all(counts[c] >= FLOOR_PER_CLASS for c in counts)
         per_person[person] = {**counts, "pass": ok}
     failing = [p for p, c in per_person.items() if not c["pass"]]
-    return {"targets": targets, "per_person": per_person, "failing_people": failing}
+    return {"targets": targets, "per_person": per_person, "failing_people": failing, "rows": rows}
 
 
 # ---------------------------------------------------------------- vectors and history
@@ -124,9 +131,12 @@ def _drawn(row: dict, groups: dict, index: dict) -> list:
     return [index[row_key(row)[:-1] + (i,)] for i in reps]
 
 
-def build_inputs(model_id: str, targets: list, rows: list, *, columns=FEATURE_COLUMNS,
+def build_inputs(model_id: str, rows: list, *, targets: list | None = None, columns=FEATURE_COLUMNS,
                  summary: str = "median", purpose: str = "train") -> Inputs:
     """Build the input matrix for one model.
+
+    `rows` is the full row list (history needs the predecessors). `targets` defaults to the
+    public cohort of `rows`; a caller such as a LOPO fold may pass its own subset.
 
     current: x. history: [x, h, x-h, |x-h|]. history_only: h. smoothed: x, plus chronological prior vectors.
     purpose="train" draws history order-blind; purpose="inference" always uses chronological history.
@@ -138,6 +148,8 @@ def build_inputs(model_id: str, targets: list, rows: list, *, columns=FEATURE_CO
     index = {row_key(r): r for r in rows}
     if any("history" not in r for r in rows):
         attach_history(rows)
+    if targets is None:
+        targets = build_cohort(rows)["targets"]
     groups = defaultdict(list)
     for r in rows:
         groups[_group_id(r)].append(r)
@@ -203,3 +215,295 @@ def smoothed_score(pipe: Pipeline, inputs: Inputs, w: float) -> np.ndarray:
     n, k, d = inputs.prior.shape
     prior = incorrect_probability(pipe, inputs.prior.reshape(n * k, d)).reshape(n, k).mean(axis=1)
     return w * own + (1 - w) * prior
+
+
+# ================================================================ LOPO selection (plan 6.2 steps 1-4)
+
+EPS = 1e-12
+N_PEOPLE = 5
+C_GRID = (0.01, 0.1, 1, 10, 100)
+THRESHOLD_GRID = (0.30, 0.35, 0.40, 0.45, 0.50, 0.55, 0.60, 0.65, 0.70)
+W_GRID = (0, 0.25, 0.5, 0.75, 1)
+SAMPLERS = ("ordered", "order_blind")
+STAGING_DIR = ROOT / "results" / "public" / "model_staging"
+CV_COLUMNS = ("model", "sampler", "summary", "phase", "C", "threshold", "current_weight", "held_out_person",
+              "correct_total", "correct_hits", "incorrect_total", "incorrect_hits",
+              "correct_to_incorrect_total", "correct_to_incorrect_hits",
+              "incorrect_to_correct_total", "incorrect_to_correct_hits")
+
+
+def _columns(phase: int) -> tuple:
+    return FEATURE_COLUMNS if phase else BASE_FEATURES
+
+
+def _thr_dist(t: float) -> int:
+    """Distance from 0.50 in integer hundredths, so equally spaced thresholds tie exactly."""
+    return abs(round(100 * t) - 50)
+
+
+def _check_floor(cohort: dict) -> None:
+    if cohort["failing_people"]:
+        names = ", ".join(f"{p} {cohort['per_person'][p]}" for p in cohort["failing_people"])
+        raise ValidationError(f"cohort floor failed, selection does not run: {names}")
+
+
+# ---------------------------------------------------------------- folds and scoring
+
+def lopo_folds(cohort: dict) -> list:
+    """[(held_out_person, train_targets, test_targets)] sorted by person; targets keep cohort order."""
+    people = sorted({t["person_id"] for t in cohort["targets"]})
+    if len(people) != N_PEOPLE:
+        raise ValidationError(f"leave-one-person-out needs {N_PEOPLE} people, found {len(people)}: {people}")
+    order = sorted(cohort["targets"], key=lambda r: (r["person_id"], r["recording_id"], r["orientation_deg"],
+                                                      r["camera_id"], r["rep_index"]))
+    return [(p, [t for t in order if t["person_id"] != p], [t for t in order if t["person_id"] == p])
+            for p in people]
+
+
+def balanced_accuracy(y_incorrect, pred_incorrect) -> float:
+    y = np.asarray(y_incorrect, dtype=bool)
+    p = np.asarray(pred_incorrect, dtype=bool)
+    if y.all() or not y.any():
+        raise ValidationError("balanced accuracy needs both classes in the held-out person's targets (cohort floor)")
+    return float(((p & y).sum() / y.sum() + (~p & ~y).sum() / (~y).sum()) / 2)
+
+
+def person_mean_balanced_accuracy(scores: dict) -> float:
+    """scores: {person: (y_incorrect, pred_incorrect)}. Mean over people of each person's balanced accuracy."""
+    return float(np.mean([balanced_accuracy(y, p) for _, (y, p) in sorted(scores.items())]))
+
+
+def _within(a: float, b: float) -> bool:
+    return abs(a - b) <= EPS
+
+
+def _best(candidates: list, key) -> dict:
+    """Highest score; candidates within EPS of it are ordered by `key` (smallest wins)."""
+    top = max(c["score"] for c in candidates)
+    return min((c for c in candidates if _within(c["score"], top)), key=key)
+
+
+# ---------------------------------------------------------------- transitions
+
+def _transition_flags(target: dict, index: dict):
+    """(previous raw label or None). The previous rep is raw: it need not be eligible or pose-valid."""
+    prev = index.get(row_key(target)[:-1] + (target["rep_index"] - 1,))
+    if prev is None or prev["raw_label"] not in (0, 1):
+        return None
+    return prev["raw_label"]
+
+
+def _person_stats(test: list, pred: np.ndarray, index: dict) -> dict:
+    y_inc = np.array([t["raw_label"] == 0 for t in test])
+    prev = [_transition_flags(t, index) for t in test]
+    s = {"correct_total": int((~y_inc).sum()), "correct_hits": int((~pred & ~y_inc).sum()),
+         "incorrect_total": int(y_inc.sum()), "incorrect_hits": int((pred & y_inc).sum())}
+    for name, before, after_inc in (("correct_to_incorrect", 1, True), ("incorrect_to_correct", 0, False)):
+        mask = np.array([pv == before and bool(yi) == after_inc for pv, yi in zip(prev, y_inc)], dtype=bool)
+        s[f"{name}_total"] = int(mask.sum())
+        s[f"{name}_hits"] = int((mask & (pred == y_inc)).sum())
+    return s
+
+
+def _transition_hits(per_person: dict) -> int:
+    return sum(s["correct_to_incorrect_hits"] + s["incorrect_to_correct_hits"] for s in per_person.values())
+
+
+# ---------------------------------------------------------------- candidate evaluation
+
+class _Evaluator:
+    """Fits each (model, columns, summary, sampler, C) once per fold and scores every threshold from the probabilities."""
+
+    def __init__(self, cohort: dict):
+        _check_floor(cohort)
+        self.rows = cohort["rows"]
+        self.index = {row_key(r): r for r in self.rows}
+        self.folds = lopo_folds(cohort)
+        self._cache = {}
+        self._inputs = {}
+
+    def _build(self, model_id, ids, targets, columns, summary, purpose):
+        key = (model_id, tuple(ids), columns, summary, purpose)
+        if key not in self._inputs:
+            self._inputs[key] = build_inputs(model_id, self.rows, targets=targets, columns=columns,
+                                             summary=summary, purpose=purpose)
+        return self._inputs[key]
+
+    def probabilities(self, model_id, phase, summary, sampler, C) -> dict:
+        """{person: (own p(incorrect), prior mean p(incorrect) or None)} on held-out targets."""
+        key = (model_id, phase, summary, sampler, C)
+        if key in self._cache:
+            return self._cache[key]
+        cols = _columns(phase)
+        fit_model = "current" if model_id == "smoothed" else model_id
+        purpose = "train" if sampler == "order_blind" else "inference"
+        out = {}
+        for person, train, test in self.folds:
+            tr = self._build(fit_model, [row_key(t) for t in train], train, cols, summary, purpose)
+            te_model = model_id
+            te = self._build(te_model, [row_key(t) for t in test], test, cols, summary, "inference")
+            y = np.array([t["raw_label"] for t in train])  # 1 = correct, 0 = incorrect
+            pipe = fit_pipeline(tr.X, y, C)
+            own = incorrect_probability(pipe, te.X)
+            prior = None
+            if model_id == "smoothed":
+                n, k, d = te.prior.shape
+                prior = incorrect_probability(pipe, te.prior.reshape(n * k, d)).reshape(n, k).mean(axis=1)
+            out[person] = (own, prior)
+        self._cache[key] = out
+        return out
+
+    def candidate(self, model_id, phase, summary, sampler, C, threshold, w=None) -> dict:
+        probs = self.probabilities(model_id, phase, summary, sampler, C)
+        per_person, scores = {}, {}
+        for person, _, test in self.folds:
+            own, prior = probs[person]
+            p = own if w is None else w * own + (1 - w) * prior
+            pred = p >= threshold
+            scores[person] = ([t["raw_label"] == 0 for t in test], pred)
+            per_person[person] = _person_stats(test, pred, self.index)
+        return {"model": model_id, "sampler": sampler, "summary": summary, "phase": phase, "C": C,
+                "threshold": threshold, "w": w, "score": person_mean_balanced_accuracy(scores),
+                "transition_hits": _transition_hits(per_person), "per_person": per_person}
+
+
+def _grid(ev, model_id, phase, summary, sampler):
+    return [ev.candidate(model_id, phase, summary, sampler, C, thr) for C in C_GRID for thr in THRESHOLD_GRID]
+
+
+def _as_evaluator(cohort_or_ev) -> _Evaluator:
+    return cohort_or_ev if isinstance(cohort_or_ev, _Evaluator) else _Evaluator(cohort_or_ev)
+
+
+# ---------------------------------------------------------------- selection stages
+# Tie rules (smallest key wins among candidates within EPS of the top score).
+
+def key_current(c):
+    return (_thr_dist(c["threshold"]), c["phase"], c["C"], c["threshold"])
+
+
+def key_proposed(c):
+    return (-c["transition_hits"], _thr_dist(c["threshold"]), SUMMARIES.index(c["summary"]),
+            SAMPLERS.index(c["sampler"]), c["C"], c["threshold"])
+
+
+def key_history_only(c):
+    return (_thr_dist(c["threshold"]), c["C"], c["threshold"])
+
+
+def key_smoothed(c):
+    return (-c["w"], _thr_dist(c["threshold"]), c["threshold"])
+
+
+def select_current(cohort) -> dict:
+    """Stage 1: phase / no phase x C x threshold for `current`. Returns {"best", "candidates"}."""
+    ev = _as_evaluator(cohort)
+    cands = [c for phase in (0, 1) for c in _grid(ev, "current", phase, None, None)]
+    best = _best(cands, key_current)
+    return {"best": best, "candidates": cands}
+
+
+def select_proposed(cohort, current_config: dict) -> dict:
+    """Stage 2: eight (sampler, summary, phase) combinations of `history` over the C and threshold grids.
+
+    `current_config` is the stage 1 best; it fixes the common feature set that history_only uses later.
+    """
+    ev = _as_evaluator(cohort)
+    cands = [c for sampler, summary, phase in product(SAMPLERS, SUMMARIES, (0, 1))
+             for c in _grid(ev, "history", phase, summary, sampler)]
+    best = _best(cands, key_proposed)
+    return {"best": best, "candidates": cands}
+
+
+def select_history_only(cohort, summary: str, current_config: dict) -> dict:
+    """Stage 3: history_only on the common (stage 1) features, chronological history, the proposed summary."""
+    ev = _as_evaluator(cohort)
+    cands = _grid(ev, "history_only", current_config["phase"], summary, "ordered")
+    best = _best(cands, key_history_only)
+    return {"best": best, "candidates": cands}
+
+
+def tune_smoothed(cohort, current_config: dict) -> dict:
+    """Stage 4: w x threshold on the stage 1 current fit in every fold."""
+    ev = _as_evaluator(cohort)
+    cands = [ev.candidate("smoothed", current_config["phase"], None, None, current_config["C"], thr, w)
+             for w in W_GRID for thr in THRESHOLD_GRID]
+    best = _best(cands, key_smoothed)
+    return {"best": best, "candidates": cands}
+
+
+# ---------------------------------------------------------------- diagnostics and output
+
+def _phase_ablation(candidates: list) -> dict:
+    """Best score with and without phase features. Reported only; never changes a selection."""
+    return {str(phase): max(c["score"] for c in candidates if c["phase"] == phase) for phase in (0, 1)}
+
+
+def _summary(c: dict) -> dict:
+    keys = ("model", "sampler", "summary", "phase", "C", "threshold", "w", "score", "transition_hits")
+    return {k: c[k] for k in keys}
+
+
+def run_selection(cohort: dict) -> dict:
+    """All four stages, in order. Each stage depends only on earlier ones."""
+    ev = _Evaluator(cohort)
+    current = select_current(ev)
+    proposed = select_proposed(ev, current["best"])
+    history_only = select_history_only(ev, proposed["best"]["summary"], current["best"])
+    smoothed = tune_smoothed(ev, current["best"])
+    diagnostics = {
+        "phase_ablation_current": _phase_ablation(current["candidates"]),
+        "phase_ablation_proposed": _phase_ablation(proposed["candidates"]),
+        "phase_ablation_disagrees_current":
+            max(_phase_ablation(current["candidates"]).items(), key=lambda kv: kv[1])[0] != str(current["best"]["phase"]),
+        "transition_hits": {name: stage["best"]["transition_hits"] for name, stage in
+                            (("current", current), ("proposed", proposed),
+                             ("history_only", history_only), ("smoothed", smoothed))},
+    }
+    return {"current": current, "proposed": proposed, "history_only": history_only, "smoothed": smoothed,
+            "diagnostics": diagnostics}
+
+
+def _blank(v):
+    return "" if v is None else v
+
+
+def cv_rows(result: dict) -> list:
+    rows = []
+    for stage in ("current", "proposed", "history_only", "smoothed"):
+        for c in result[stage]["candidates"]:
+            for person, s in sorted(c["per_person"].items()):
+                rows.append({"model": c["model"], "sampler": _blank(c["sampler"]), "summary": _blank(c["summary"]),
+                             "phase": c["phase"], "C": c["C"], "threshold": c["threshold"],
+                             "current_weight": _blank(c["w"]), "held_out_person": person, **s})
+    return rows
+
+
+def cv_csv_bytes(result: dict) -> bytes:
+    buf = io.StringIO()
+    writer = csv.DictWriter(buf, fieldnames=CV_COLUMNS, lineterminator="\n")
+    writer.writeheader()
+    writer.writerows(cv_rows(result))
+    return buf.getvalue().encode("utf-8")
+
+
+def write_staging(result: dict, staging_dir=STAGING_DIR) -> list:
+    """Write cv.csv and selection.json to the staging path. Publishing to results/public/model/ is the freeze's job."""
+    selection = {"selected": {k: _summary(result[k]["best"]) for k in ("current", "proposed", "history_only", "smoothed")},
+                 "diagnostics": result["diagnostics"]}
+    pairs = [(staging_dir / "cv.csv", cv_csv_bytes(result)),
+             (staging_dir / "selection.json", (json.dumps(selection, indent=2, sort_keys=True) + "\n").encode())]
+    atomic_publish(pairs)
+    return [p for p, _ in pairs]
+
+
+def run(args) -> int:
+    rows = read_verified_features("public")
+    cohort = build_cohort(rows)
+    _check_floor(cohort)
+    result = run_selection(cohort)
+    for path in write_staging(result):
+        print(f"wrote {path}")
+    for name in ("current", "proposed", "history_only", "smoothed"):
+        print(name, _summary(result[name]["best"]))
+    return 0
