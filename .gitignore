@@ -1,6 +1,8 @@
 # Private and generated data: videos, poses, manifests, consent, predictions.
 data/
 results/
+planning/
+
 
 # Environment and caches
 .venv/
