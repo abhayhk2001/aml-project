@@ -496,3 +496,266 @@ class AblationDisagreementTests(unittest.TestCase):
         d = result["diagnostics"]
         self.assertGreater(d["phase_ablation_current"]["1"], d["phase_ablation_current"]["0"])
         self.assertTrue(d["phase_ablation_disagrees_current"])
+
+
+# ---------------------------------------------------------------- freeze (05-train-freeze-model)
+
+import builtins
+import json
+import pickle
+import tempfile
+from pathlib import Path
+
+from src.data import sha256_bytes, sha256_file
+
+
+def make_project(root: Path, rows=None, **qc_over) -> None:
+    """A throwaway project root holding public artifacts that agree with the live code and packages."""
+    rows = rows or synth_rows()
+    (root / "src").mkdir(parents=True)
+    for name in t.FROZEN_SRC:
+        (root / "src" / name).write_text(f"# {name}\n", encoding="utf-8")
+    (root / "requirements.txt").write_text("numpy==1.26.4\n", encoding="utf-8")
+    audit = root / "results" / "public" / "file_audit.json"
+    audit.parent.mkdir(parents=True)
+    audit.write_text('{"audit": 1}\n', encoding="utf-8")
+    derived = root / "data" / "derived" / "public"
+    derived.mkdir(parents=True)
+    data = f.rows_to_csv(rows)
+    (derived / "features.csv").write_bytes(data)
+    qc = {"split": "public", "view_deg": 35, "pose_source": "released",
+          "features_csv": {"sha256": sha256_bytes(data)},
+          "inputs": {"results/public/file_audit.json": sha256_file(audit)},
+          "code_sha256": f.code_hashes(), "packages": f.package_versions(),
+          "cohort_floor": {"passed": True, "failing_people": []}}
+    qc.update(qc_over)
+    (derived / "qc.json").write_text(json.dumps(qc), encoding="utf-8")
+    # traps: a freeze must never open these
+    for trap in (root / "data" / "derived" / "final" / "features.csv", root / "data" / "local" / "final" / "reps.csv",
+                 root / "results" / "final" / "metrics.json"):
+        trap.parent.mkdir(parents=True, exist_ok=True)
+        trap.write_text("TRAP\n", encoding="utf-8")
+
+
+def tree_bytes(directory: Path) -> dict:
+    return {p.relative_to(directory).as_posix(): p.read_bytes() for p in sorted(directory.rglob("*")) if p.is_file()}
+
+
+class ProvenanceTests(unittest.TestCase):
+    def setUp(self):
+        self._tmp = tempfile.TemporaryDirectory()
+        self.root = Path(self._tmp.name)
+        make_project(self.root)
+
+    def tearDown(self):
+        self._tmp.cleanup()
+
+    def test_clean_project_passes(self):
+        qc, rows = t.check_public_provenance(root=self.root)
+        self.assertEqual(qc["split"], "public")
+        self.assertEqual(len(rows), 5 * 14)
+
+    def test_tampered_csv_names_the_path(self):
+        csv_path = self.root / "data" / "derived" / "public" / "features.csv"
+        csv_path.write_bytes(csv_path.read_bytes() + b"\n")
+        with self.assertRaises(ValidationError) as cm:
+            t.check_public_provenance(root=self.root)
+        self.assertIn(str(csv_path), str(cm.exception))
+
+    def test_stale_audit_names_the_path(self):
+        audit = self.root / "results" / "public" / "file_audit.json"
+        audit.write_text('{"audit": 2}\n', encoding="utf-8")
+        with self.assertRaises(ValidationError) as cm:
+            t.check_public_provenance(root=self.root)
+        self.assertIn(str(audit), str(cm.exception))
+
+    def test_changed_code_hash_is_rejected(self):
+        qc_file = self.root / "data" / "derived" / "public" / "qc.json"
+        qc = json.loads(qc_file.read_text())
+        qc["code_sha256"]["pose.py"] = "0" * 64
+        qc_file.write_text(json.dumps(qc))
+        with self.assertRaises(ValidationError) as cm:
+            t.check_public_provenance(root=self.root)
+        self.assertIn("pose.py", str(cm.exception))
+
+    def test_package_version_mismatch_is_rejected(self):
+        qc_file = self.root / "data" / "derived" / "public" / "qc.json"
+        qc = json.loads(qc_file.read_text())
+        qc["packages"]["numpy"] = "0.0.1"
+        qc_file.write_text(json.dumps(qc))
+        with self.assertRaises(ValidationError) as cm:
+            t.check_public_provenance(root=self.root)
+        self.assertIn("numpy", str(cm.exception))
+
+    def test_failed_class_floor_is_rejected(self):
+        qc_file = self.root / "data" / "derived" / "public" / "qc.json"
+        qc = json.loads(qc_file.read_text())
+        qc["cohort_floor"] = {"passed": False, "failing_people": ["a"]}
+        qc_file.write_text(json.dumps(qc))
+        with self.assertRaises(ValidationError):
+            t.check_public_provenance(root=self.root)
+
+    def test_freeze_writes_nothing_when_provenance_fails(self):
+        (self.root / "results" / "public" / "file_audit.json").write_text("changed\n", encoding="utf-8")
+        with self.assertRaises(ValidationError):
+            t.freeze(root=self.root)
+        self.assertFalse((self.root / "results" / "public" / "model").exists())
+        self.assertEqual([p.name for p in (self.root / "results" / "public").iterdir()], ["file_audit.json"])
+
+
+class FreezeTests(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        cls._tmp = tempfile.TemporaryDirectory()
+        cls.root = Path(cls._tmp.name)
+        make_project(cls.root)
+        cls.cohort = t.build_cohort(synth_rows())
+        cls.result = t.run_selection(cls.cohort)
+        cls.opened = []
+        real_open, real_read_bytes, real_read_text = builtins.open, Path.read_bytes, Path.read_text
+
+        def track(path):
+            cls.opened.append(str(path))
+
+        def open_(file, *a, **k):
+            track(file)
+            return real_open(file, *a, **k)
+
+        def read_bytes(self, *a, **k):
+            track(self)
+            return real_read_bytes(self, *a, **k)
+
+        def read_text(self, *a, **k):
+            track(self)
+            return real_read_text(self, *a, **k)
+
+        with mock.patch.object(builtins, "open", open_), mock.patch.object(Path, "read_bytes", read_bytes), \
+                mock.patch.object(Path, "read_text", read_text):
+            cls.dir = t.freeze(root=cls.root)
+
+    @classmethod
+    def tearDownClass(cls):
+        cls._tmp.cleanup()
+
+    def test_no_final_file_is_opened(self):
+        self.assertTrue(self.opened)
+        for path in self.opened:
+            relative = path[len(str(self.root)):] if path.startswith(str(self.root)) else path
+            self.assertNotIn("final", relative)
+            self.assertNotIn("capture_lock", relative)
+            self.assertNotIn("evaluate.py", relative)
+
+    def test_three_artifacts_and_no_leftover_staging(self):
+        self.assertEqual(sorted(p.name for p in self.dir.iterdir()), ["bundle.pkl", "cv.csv", "freeze.json"])
+        self.assertEqual([p.name for p in self.dir.parent.iterdir() if p.name.startswith(".model-")], [])
+
+    def test_bundle_has_exactly_the_three_keys_and_the_selected_settings(self):
+        bundle = pickle.loads((self.dir / "bundle.pkl").read_bytes())
+        self.assertEqual(sorted(bundle), sorted(t.BUNDLE_KEYS))
+        chosen = {"current": self.result["current"]["best"], "history": self.result["proposed"]["best"],
+                  "history_only": self.result["history_only"]["best"]}
+        for key, cfg in chosen.items():
+            for field in ("threshold", "C", "sampler", "summary", "phase"):
+                self.assertEqual(bundle[key][field], cfg[field], (key, field))
+            self.assertEqual(bundle[key]["features"], list(t._columns(cfg["phase"])))
+            self.assertEqual(bundle[key]["seed"], t.SEED)
+            self.assertEqual(bundle[key]["view_deg"], 35)
+        sm = self.result["smoothed"]["best"]
+        self.assertEqual(bundle["current"]["smoothing"], {"w": sm["w"], "threshold": sm["threshold"]})
+
+    def test_freeze_json_settings_equal_selection(self):
+        record = json.loads((self.dir / "freeze.json").read_text())
+        expected = {"current": self.result["current"]["best"], "history": self.result["proposed"]["best"],
+                    "history_only": self.result["history_only"]["best"], "smoothed": self.result["smoothed"]["best"]}
+        for key, cfg in expected.items():
+            self.assertEqual(record["settings"][key], t._summary(cfg))
+        self.assertRegex(record["frozen_utc"], r"^\d{4}-\d\d-\d\dT\d\d:\d\d:\d\dZ$")
+        self.assertEqual(record["packages"], sorted(record["packages"]))
+
+    def test_hash_map_lists_exactly_the_frozen_inputs_and_each_matches_disk(self):
+        record = json.loads((self.dir / "freeze.json").read_text())
+        expected = {"requirements.txt", "results/public/file_audit.json", "data/derived/public/features.csv",
+                    "data/derived/public/qc.json", "results/public/model/cv.csv", "results/public/model/bundle.pkl",
+                    *(f"src/{n}" for n in t.FROZEN_SRC)}
+        self.assertEqual(set(record["sha256"]), expected)
+        for key, digest in record["sha256"].items():
+            self.assertEqual(sha256_file(self.root / key), digest, key)
+
+    def test_bundle_predicts_with_the_frozen_pipelines(self):
+        bundle = pickle.loads((self.dir / "bundle.pkl").read_bytes())
+        cohort = t.build_cohort(synth_rows())
+        for key, model_id in (("current", "current"), ("history", "history"), ("history_only", "history_only")):
+            cols = tuple(bundle[key]["features"])
+            X = t.build_inputs(model_id, cohort["rows"], targets=cohort["targets"], columns=cols,
+                               summary=bundle[key]["summary"] or "median", purpose="inference").X
+            pred = t.predict_incorrect(bundle[key]["pipeline"], X, bundle[key]["threshold"])
+            self.assertEqual(pred.shape, (len(cohort["targets"]),))
+
+    def test_rerun_exits_nonzero_and_leaves_the_directory_byte_identical(self):
+        before = tree_bytes(self.dir)
+        with self.assertRaises(ValidationError) as cm:
+            t.freeze(root=self.root)
+        self.assertIn(str(self.dir), str(cm.exception))
+        self.assertEqual(tree_bytes(self.dir), before)
+
+
+class AtomicFreezeTests(unittest.TestCase):
+    def setUp(self):
+        self._tmp = tempfile.TemporaryDirectory()
+        self.root = Path(self._tmp.name)
+        make_project(self.root)
+        self.model = self.root / "results" / "public" / "model"
+
+    def tearDown(self):
+        self._tmp.cleanup()
+
+    def test_failure_before_rename_leaves_no_model_directory(self):
+        with mock.patch.object(t, "_rename", side_effect=OSError("disk full")):
+            with self.assertRaises(OSError):
+                t.freeze(root=self.root)
+        self.assertFalse(self.model.exists())
+        self.assertEqual([p.name for p in self.model.parent.iterdir()], ["file_audit.json"])
+
+    def test_failed_verification_leaves_no_model_directory(self):
+        with mock.patch.object(t, "_verify_staging", side_effect=ValidationError("bad shape")):
+            with self.assertRaises(ValidationError):
+                t.freeze(root=self.root)
+        self.assertFalse(self.model.exists())
+        self.assertEqual([p.name for p in self.model.parent.iterdir()], ["file_audit.json"])
+
+    def test_existing_directory_is_left_byte_identical(self):
+        self.model.mkdir()
+        (self.model / "freeze.json").write_text("{}\n", encoding="utf-8")
+        before = tree_bytes(self.model)
+        with self.assertRaises(ValidationError):
+            t.freeze(root=self.root)
+        self.assertEqual(tree_bytes(self.model), before)
+
+    def test_directory_appearing_before_rename_is_not_replaced(self):
+        def sneak(*a, **k):
+            self.model.mkdir()
+            (self.model / "keep.txt").write_text("keep\n", encoding="utf-8")
+            return mock.DEFAULT
+        real = t._verify_staging
+        with mock.patch.object(t, "_verify_staging", side_effect=lambda *a, **k: (real(*a, **k), sneak())[0]):
+            with self.assertRaises(ValidationError):
+                t.freeze(root=self.root)
+        self.assertEqual(tree_bytes(self.model), {"keep.txt": b"keep\n"})
+
+
+class TrainCommandTests(unittest.TestCase):
+    def test_run_freezes_and_a_second_run_fails_unchanged(self):
+        from src import __main__ as cli
+        with tempfile.TemporaryDirectory() as d:
+            root = Path(d)
+            make_project(root)
+            model = root / "results" / "public" / "model"
+            with mock.patch.object(t, "freeze", side_effect=lambda **k: real_freeze(root=root, **k)) as patched:
+                self.assertEqual(cli.main(["train"]), 0)
+                after_first = tree_bytes(model)
+                self.assertEqual(cli.main(["train"]), 1)
+            self.assertEqual(patched.call_count, 2)
+            self.assertEqual(tree_bytes(model), after_first)
+
+
+real_freeze = t.freeze

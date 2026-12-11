@@ -11,9 +11,16 @@ import csv
 import hashlib
 import io
 import json
+import os
+import pickle
+import shutil
+import tempfile
 import warnings
 from collections import defaultdict
+from datetime import datetime, timezone
+from importlib import metadata
 from itertools import product
+from pathlib import Path
 
 import numpy as np
 from sklearn.exceptions import ConvergenceWarning
@@ -23,9 +30,9 @@ from sklearn.pipeline import Pipeline
 from sklearn.preprocessing import StandardScaler
 
 from src import ValidationError
-from src.data import ROOT, atomic_publish
-from src.features import (BASE_FEATURES, FEATURE_COLUMNS, FLOOR_PER_CLASS, attach_history,
-                          read_verified_features, row_key)
+from src.data import ROOT, atomic_publish, rel_key, sha256_bytes, sha256_file
+from src.features import (BASE_FEATURES, FEATURE_COLUMNS, FLOOR_PER_CLASS, attach_history, code_hashes,
+                          csv_to_rows, package_versions, row_key)
 
 SEED = 441
 DRAW_SIZE = 3
@@ -497,13 +504,184 @@ def write_staging(result: dict, staging_dir=STAGING_DIR) -> list:
     return [p for p, _ in pairs]
 
 
-def run(args) -> int:
-    rows = read_verified_features("public")
+# ---------------------------------------------------------------- freeze
+
+FREEZE_DIR = ROOT / "results" / "public" / "model"
+FROZEN_SRC = ("__init__.py", "__main__.py", "data.py", "pose.py", "features.py", "train.py")
+BUNDLE_KEYS = ("current", "history", "history_only")
+CLASS_CONVENTION = "raw_label 1 = correct, 0 = incorrect; p = probability of incorrect"
+_rename = os.rename  # a seam: tests make the final rename fail
+
+
+def check_public_provenance(*, root=ROOT, derived_dir=None, audit_path=None) -> tuple:
+    """Verify the public inputs against qc.json and the current code. Returns (qc, rows).
+
+    Reads only the public derived directory and the public audit. Any mismatch raises
+    ValidationError naming the offending path, before anything is fitted or written.
+    """
+    root = Path(root)
+    derived_dir = Path(derived_dir) if derived_dir else root / "data" / "derived" / "public"
+    audit_path = Path(audit_path) if audit_path else root / "results" / "public" / "file_audit.json"
+    qc_path, csv_path = derived_dir / "qc.json", derived_dir / "features.csv"
+
+    if not qc_path.is_file():
+        raise ValidationError(f"{qc_path}: missing; run features --split public")
+    qc = json.loads(qc_path.read_text(encoding="utf-8"))
+    if qc.get("split") != "public":
+        raise ValidationError(f"{qc_path}: split is {qc.get('split')!r}, expected 'public'")
+    if not csv_path.is_file():
+        raise ValidationError(f"{csv_path}: missing feature table")
+    data = csv_path.read_bytes()
+    if sha256_bytes(data) != qc["features_csv"]["sha256"]:
+        raise ValidationError(f"{csv_path}: SHA-256 differs from {qc_path}; the table was edited after QC")
+
+    if not audit_path.is_file():
+        raise ValidationError(f"{audit_path}: missing; run check-public first")
+    if sha256_file(audit_path) != qc["inputs"].get(rel_key(audit_path, root)):
+        raise ValidationError(f"{audit_path}: stale; it changed since features --split public ran")
+
+    live = code_hashes()
+    for name in sorted(set(live) | set(qc["code_sha256"])):
+        if live.get(name) != qc["code_sha256"].get(name):
+            raise ValidationError(f"{root / 'src' / name}: code changed since features --split public ran")
+    now = package_versions()
+    for name in sorted(set(now) | set(qc["packages"])):
+        if now.get(name) != qc["packages"].get(name):
+            raise ValidationError(
+                f"package {name}: version {now.get(name)} differs from {qc['packages'].get(name)} "
+                f"recorded in {qc_path}")
+
+    floor = qc["cohort_floor"]
+    if not floor["passed"]:
+        raise ValidationError(f"{qc_path}: public class floor failed for {', '.join(floor['failing_people'])}")
+    return qc, csv_to_rows(data, str(csv_path))
+
+
+def _fit_model(model_id: str, config: dict, cohort: dict):
+    cols = _columns(config["phase"])
+    purpose = "train" if config["sampler"] == "order_blind" else "inference"
+    inputs = build_inputs(model_id, cohort["rows"], targets=cohort["targets"], columns=cols,
+                          summary=config["summary"] or "median", purpose=purpose)
+    y = np.array([r["raw_label"] for r in cohort["targets"]])
+    return fit_pipeline(inputs.X, y, config["C"]), cols
+
+
+def refit(cohort: dict, result: dict, *, view_deg, pose_source: str) -> dict:
+    """Fit the three frozen pipelines on every public target, using the selection output unchanged."""
+    _check_floor(cohort)
+    common = {
+        "seed": SEED, "class_convention": CLASS_CONVENTION, "view_deg": view_deg, "pose_source": pose_source,
+        "n_targets": len(cohort["targets"]), "n_people": len(cohort["per_person"]),
+        "cohort_counts": cohort["per_person"],
+        "n_trials": len(cohort["rows"]),
+    }
+    chosen = {"current": ("current", result["current"]["best"]),
+              "history": ("history", result["proposed"]["best"]),
+              "history_only": ("history_only", result["history_only"]["best"])}
+    bundle = {}
+    for key, (model_id, cfg) in chosen.items():
+        pipe, cols = _fit_model(model_id, cfg, cohort)
+        bundle[key] = {"pipeline": pipe, "threshold": cfg["threshold"], "C": cfg["C"], "sampler": cfg["sampler"],
+                       "summary": cfg["summary"], "phase": cfg["phase"], "features": list(cols), **common}
+    sm = result["smoothed"]["best"]
+    bundle["current"]["smoothing"] = {"w": sm["w"], "threshold": sm["threshold"]}
+    return bundle
+
+
+def _installed_packages() -> list:
+    names = {f"{d.metadata['Name']}=={d.version}" for d in metadata.distributions() if d.metadata["Name"]}
+    return sorted(names)
+
+
+def _input_paths(root: Path, derived_dir: Path, audit_path: Path) -> list:
+    return ([root / "requirements.txt"] + [root / "src" / n for n in FROZEN_SRC]
+            + [audit_path, derived_dir / "features.csv", derived_dir / "qc.json"])
+
+
+def freeze_record(result: dict, bundle_bytes: bytes, cv_bytes: bytes, qc: dict, *, root, derived_dir, audit_path,
+                  freeze_dir, now=None) -> dict:
+    hashes = {rel_key(p, root): sha256_file(p) for p in _input_paths(root, derived_dir, audit_path)}
+    hashes[rel_key(freeze_dir / "cv.csv", root)] = sha256_bytes(cv_bytes)
+    hashes[rel_key(freeze_dir / "bundle.pkl", root)] = sha256_bytes(bundle_bytes)
+    stamp = (now or datetime.now(timezone.utc)).strftime("%Y-%m-%dT%H:%M:%SZ")
+    return {
+        "frozen_utc": stamp,
+        "python": package_versions()["python"],
+        "packages": _installed_packages(),
+        "view_deg": qc["view_deg"],
+        "pose_source": qc["pose_source"],
+        "seed": SEED,
+        "class_convention": CLASS_CONVENTION,
+        "settings": {"current": _summary(result["current"]["best"]),
+                     "history": _summary(result["proposed"]["best"]),
+                     "history_only": _summary(result["history_only"]["best"]),
+                     "smoothed": _summary(result["smoothed"]["best"])},
+        "sha256": dict(sorted(hashes.items())),
+    }
+
+
+def _verify_staging(staging: Path, freeze_dir: Path, record: dict, result: dict, root: Path) -> None:
+    """Check every hash, the bundle keys and the shapes before the staging directory is published."""
+    final = {rel_key(freeze_dir / n, root): staging / n for n in ("cv.csv", "bundle.pkl")}
+    for key, digest in record["sha256"].items():
+        path = final.get(key, root / key)
+        if not path.is_file():
+            raise ValidationError(f"{path}: listed in freeze.json but missing")
+        if sha256_file(path) != digest:
+            raise ValidationError(f"{path}: SHA-256 differs from freeze.json")
+    bundle = pickle.loads((staging / "bundle.pkl").read_bytes())
+    if tuple(sorted(bundle)) != tuple(sorted(BUNDLE_KEYS)):
+        raise ValidationError(f"{staging / 'bundle.pkl'}: keys {sorted(bundle)} differ from {sorted(BUNDLE_KEYS)}")
+    for key, entry in bundle.items():
+        width = len(entry["features"]) * (4 if key == "history" else 1)  # history is [x, h, x-h, |x-h|]
+        if entry["pipeline"].n_features_in_ != width:
+            raise ValidationError(f"{staging / 'bundle.pkl'}: {key} input width does not match its feature list")
+    cv_lines = (staging / "cv.csv").read_text(encoding="utf-8").splitlines()
+    if tuple(cv_lines[0].split(",")) != CV_COLUMNS or len(cv_lines) != 1 + len(cv_rows(result)):
+        raise ValidationError(f"{staging / 'cv.csv'}: header or row count differs from the selection")
+
+
+def freeze(*, root=ROOT, derived_dir=None, audit_path=None, freeze_dir=None, now=None) -> Path:
+    """Public provenance, selection, refit, then verified atomic publication. Never replaces a freeze."""
+    root = Path(root)
+    freeze_dir = Path(freeze_dir) if freeze_dir else root / "results" / "public" / "model"
+    derived_dir = Path(derived_dir) if derived_dir else root / "data" / "derived" / "public"
+    audit_path = Path(audit_path) if audit_path else root / "results" / "public" / "file_audit.json"
+    if freeze_dir.exists():
+        raise ValidationError(f"{freeze_dir}: already exists; a freeze is never replaced or modified")
+
+    qc, rows = check_public_provenance(root=root, derived_dir=derived_dir, audit_path=audit_path)
     cohort = build_cohort(rows)
     _check_floor(cohort)
     result = run_selection(cohort)
-    for path in write_staging(result):
-        print(f"wrote {path}")
-    for name in ("current", "proposed", "history_only", "smoothed"):
-        print(name, _summary(result[name]["best"]))
+    bundle = refit(cohort, result, view_deg=qc["view_deg"], pose_source=qc["pose_source"])
+
+    bundle_bytes = pickle.dumps(bundle, protocol=pickle.HIGHEST_PROTOCOL)
+    cv_bytes = cv_csv_bytes(result)
+    record = freeze_record(result, bundle_bytes, cv_bytes, qc, root=root, derived_dir=derived_dir,
+                           audit_path=audit_path, freeze_dir=freeze_dir, now=now)
+
+    freeze_dir.parent.mkdir(parents=True, exist_ok=True)
+    staging = Path(tempfile.mkdtemp(prefix=".model-", suffix=".tmp", dir=freeze_dir.parent))
+    try:
+        (staging / "cv.csv").write_bytes(cv_bytes)
+        (staging / "bundle.pkl").write_bytes(bundle_bytes)
+        (staging / "freeze.json").write_text(json.dumps(record, indent=2, sort_keys=True) + "\n", encoding="utf-8")
+        _verify_staging(staging, freeze_dir, record, result, root)
+        if freeze_dir.exists():
+            raise ValidationError(f"{freeze_dir}: appeared during the freeze; nothing was published")
+        os.chmod(staging, 0o755)
+        _rename(staging, freeze_dir)
+    except BaseException:
+        shutil.rmtree(staging, ignore_errors=True)
+        raise
+    return freeze_dir
+
+
+def run(args) -> int:
+    path = freeze()
+    record = json.loads((path / "freeze.json").read_text(encoding="utf-8"))
+    print(f"froze {path} at {record['frozen_utc']}")
+    for name, digest in record["sha256"].items():
+        print(f"  {digest}  {name}")
     return 0
