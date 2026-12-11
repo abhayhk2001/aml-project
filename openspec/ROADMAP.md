@@ -5,10 +5,10 @@ Shared order of work for the remaining phases of `../planning/kinelift_implement
 | # | Change | Phase | Depends on | Blocks | Suggested owner |
 |---|---|---|---|---|---|
 | 1 | `build-data-pose-features` (active) | 1 | none | all below | pipeline lead; tasks 5.3 and 7.2 are team steps |
-| 2 | `02-capture-and-label-final-recordings` | 2 | #1 tasks 5.3, 7.2 | #4, #7 | capture lead |
+| 2 | `02-capture-and-label-final-recordings` | 2 | #1 tasks 5.3, 7.2 (done) | #8 | capture lead |
 | 3 | `03-train-cohort-and-models` | 3 | #1 tasks 1–4 | #4, #5 | pipeline lead |
 | 4 | `04-train-lopo-selection` | 3 | #3 | #5 | pipeline lead |
-| 5 | `05-train-freeze-model` | 3 | #4, #2 (capture lock) | #6, #7 | pipeline lead |
+| 5 | `05-train-freeze-model` | 3 | #4 (public-only freeze; capture lock checked at #6/#8) | #6, #7 | pipeline lead |
 | 6 | `06-evaluate-verify-and-score` | 4 | #3 code, #5 format spec | #7 | pipeline lead |
 | 7 | `07-evaluate-metrics-and-publish` | 4 | #6 | #8 | pipeline lead |
 | 8 | `08-run-frozen-evaluation` | 4 | #5, #6, #7, #2 | #9 | pipeline lead runs, another member verifies |
@@ -34,6 +34,12 @@ Shared order of work for the remaining phases of `../planning/kinelift_implement
 ## Deviation from the implementation plan
 
 The plan lists change #6 as needing the freeze format "from #4". This change set treats it as needing the **#5 spec** (`openspec/changes/05-train-freeze-model/specs/model-freeze/spec.md`) and the **#3 code**. The formats are fixed in the spec, so the scorer can be built and tested on synthetic data while the real freeze is still pending. The real freeze is still required before #8. This keeps the two collaborators parallel.
+
+## Decisions of 2026-12-10
+
+- Angle locked at 35° without a passing pilot gate; the first final session is the pose check (`02` task 2.0). Public route rebuilt at 35°.
+- The pilot volunteer is a final participant; disclosed in the report.
+- The freeze (#5) is public-only and no longer waits for the capture lock or `src/evaluate.py`. The lock is verified by #6 and #8, and `evaluate.py` by the #7 input inventory. #2 now blocks only #8.
 
 ## Schedule note
 

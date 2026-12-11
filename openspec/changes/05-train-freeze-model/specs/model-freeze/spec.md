@@ -18,14 +18,14 @@ Before fitting, `train` SHALL recompute the SHA-256 of the public `features.csv`
 - **THEN** the command exits nonzero and writes nothing
 
 ### Requirement: Public-only refit
-The command SHALL refit `current`, `history` and `history_only` on the matching rows from all five public people, using the selected feature set, sampler and summary. It SHALL use the thresholds and smoothing setting chosen by selection. It SHALL NOT read `data/derived/final/`, `data/local/final/` labels, or any file under `results/final/`.
+The command SHALL refit `current`, `history` and `history_only` on the matching rows from all five public people, using the selected feature set, sampler and summary. It SHALL use the thresholds and smoothing setting chosen by selection. It SHALL NOT read `data/derived/final/`, any file under `data/local/final/` (including `capture_lock.json`), or any file under `results/final/`. The freeze MAY run before final capture is closed.
 
 #### Scenario: Final data present
 - **WHEN** final derived files exist during the freeze
-- **THEN** the command does not open them and the freeze record lists no final file except the lock hash
+- **THEN** the command does not open them and the freeze record lists no final file
 
 ### Requirement: Bundle and freeze record
-`bundle.pkl` SHALL contain the pipelines under `current`, `history` and `history_only`, with their thresholds, smoothing setting, sampler, summary, exact feature list, seed, class convention, trial and cohort counts, selected angle and pose route. `freeze.json` SHALL record those settings, the Python version, the sorted installed package versions, the UTC freeze time, and a SHA-256 map keyed by project-relative path for `requirements.txt`, the seven `src/*.py` files (`__init__`, `__main__`, `data`, `pose`, `features`, `train`, `evaluate`), `results/public/file_audit.json`, the public `features.csv` and `qc.json`, the final `capture_lock.json`, and `cv.csv` and `bundle.pkl`.
+`bundle.pkl` SHALL contain the pipelines under `current`, `history` and `history_only`, with their thresholds, smoothing setting, sampler, summary, exact feature list, seed, class convention, trial and cohort counts, selected angle and pose route. `freeze.json` SHALL record those settings, the Python version, the sorted installed package versions, the UTC freeze time, and a SHA-256 map keyed by project-relative path for `requirements.txt`, the six training-side `src/*.py` files (`__init__`, `__main__`, `data`, `pose`, `features`, `train`), `results/public/file_audit.json`, the public `features.csv` and `qc.json`, and `cv.csv` and `bundle.pkl`.
 
 #### Scenario: Hash map completeness
 - **WHEN** `freeze.json` is written

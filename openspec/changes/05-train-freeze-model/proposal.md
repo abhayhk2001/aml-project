@@ -2,7 +2,7 @@
 
 ## Why
 
-The plan's `train` command (§2, §6.2 steps 5–6) turns the public selections into a frozen artifact. The frozen bundle and `freeze.json` are the only model evidence the final scorer accepts. The freeze must be verifiable and must bind the final capture lock without reading the final data or any final metrics.
+The plan's `train` command (§2, §6.2 steps 5–6) turns the public selections into a frozen artifact. The frozen bundle and `freeze.json` are the only model evidence the final scorer accepts. The freeze must be verifiable and must not read the final data, the capture lock or any final metrics.
 
 ## What Changes
 
@@ -22,6 +22,6 @@ None. The `train` subcommand is already declared by `cli-entrypoint`; this chang
 ## Impact
 
 - New code: `src/train.py` (`run`, `freeze`), tests in `tests/test_train.py`.
-- Reads only the public artifacts and the final `capture_lock.json`. It does not read final `features.csv`, `qc.json`, observed labels or metrics.
+- Reads only the public artifacts. It does not read the capture lock, final `features.csv`, `qc.json`, observed labels or metrics, so it can run before final capture closes.
 - Writes `results/public/model/{cv.csv,freeze.json,bundle.pkl}`.
-- Depends on `04-train-lopo-selection` and on `02-capture-and-label-final-recordings` (the lock file).
+- Depends on `04-train-lopo-selection` only.

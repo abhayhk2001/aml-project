@@ -59,6 +59,13 @@ The outcome SHALL be **supported in this protocol** only when all hold: at least
 - **WHEN** the process stops before the rename
 - **THEN** `results/final/` does not exist
 
+### Requirement: Input inventory
+`summary.json` SHALL record an input inventory: the SHA-256 of `freeze.json`, `data/local/final/capture_lock.json`, final `qc.json` and `features.csv`, and every `src/*.py` file including `src/evaluate.py`. The freeze does not hash `src/evaluate.py` or the capture lock, so this inventory is what pins them.
+
+#### Scenario: Scorer edited after the run
+- **WHEN** `src/evaluate.py` changes after publication
+- **THEN** post-run verification reports an inventory mismatch
+
 ### Requirement: Rerun rule
 If `results/final/` exists, `evaluate` SHALL reuse it only when all six files exist, their recorded output hashes verify and the input inventory matches exactly. Otherwise it SHALL exit nonzero without modifying the directory.
 

@@ -4,10 +4,9 @@
 
 - [ ] 0.1 Selection code present. Verify: `python -c "from src.train import build_cohort, fit_pipeline, predict_incorrect, select_current, select_proposed, select_history_only, tune_smoothed"` exits 0.
 - [ ] 0.2 `04-train-lopo-selection` complete. Verify: `! grep -q '\[ \]' openspec/changes/04-train-lopo-selection/tasks.md`.
-- [ ] 0.3 Capture lock exists and the final capture is closed. Verify: `test -f data/local/final/capture_lock.json` and `! grep -q '\[ \]' openspec/changes/02-capture-and-label-final-recordings/tasks.md`.
-- [ ] 0.4 No freeze yet, or the freeze is intentionally being recreated. Verify: `test ! -d results/public/model`.
-- [ ] 0.5 Test suite green. Verify: `python -m unittest discover -s tests` exits 0.
-- [ ] 0.6 `src/evaluate.py` present, so the freeze hashes the scorer that `08` will run. Verify: `test -f src/evaluate.py` (from `06-evaluate-verify-and-score`). The pilot `sessions.csv` is not hashed: the pilot gate was waived on 2026-12-10 and no pilot manifest exists.
+- [ ] 0.3 No freeze yet, or the freeze is intentionally being recreated. Verify: `test ! -d results/public/model`.
+- [ ] 0.4 Test suite green. Verify: `python -m unittest discover -s tests` exits 0.
+- [ ] 0.5 No final data is touched. Verify: the freeze does not require `data/local/final/capture_lock.json` or `src/evaluate.py` (decision 2026-12-10: freeze before capture; the lock is checked by `06`/`08`, and `evaluate.py` by the `07` input inventory).
 
 ## 1. Provenance and refit
 
