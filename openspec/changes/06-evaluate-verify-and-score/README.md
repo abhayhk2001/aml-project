@@ -5,4 +5,4 @@ Phase 4 part 1 (plan §7.1): provenance verification before the bundle is loaded
 - **Depends on:** `03-train-cohort-and-models` (code); `05-train-freeze-model` spec (format only, not the real freeze).
 - **Blocks:** `07-evaluate-metrics-and-publish`, `08-run-frozen-evaluation`.
 - **Owner:** pipeline lead.
-- **Status:** not started.
+- **Status:** implemented in `src/evaluate.py` and `tests/test_evaluate.py`; awaiting review.
