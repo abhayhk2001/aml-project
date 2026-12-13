@@ -9,14 +9,14 @@
 
 ## 1. Participants and scripts
 
-- [ ] 1.1 Book eight sessions and two reserves and record consent for each. Verify: admin roster lists 10 IDs, each with a consent date earlier than the recording date.
+- [ ] 1.1 Book four sessions and record consent for each. Verify: admin roster lists 4 IDs, each with a consent date earlier than the recording date.
 - [ ] 1.2 Generate a private script per participant (arm, first fault, alternating faults on instructed 0s). Verify: `python -c "from src.data import ARM_A; print(ARM_A)"` prints the arm A pattern and each script's arm pattern matches A or B.
 
 ## 2. Recording
 
 - [ ] 2.0 First-session pose check (replaces the pilot gate). Record the first participant only, segment the take, and run `python -m src features --split final` (pose validity does not need observed labels; use `ambiguous` with bounds as placeholders if labels are not ready). Verify: in `data/derived/final/features.csv`, at least 14 of reps 4–19 have `feature_status=ok` together with their three immediate predecessors. If not, correct framing (both knees and ankles visible, upright torso) and repeat before recording anyone else.
 - [ ] 2.1 Record each session under the locked setup, continuous, 30 fps. Verify: every `sessions.csv` row has `fps=30` and `view_deg` equal to the locked angle.
-- [ ] 2.2 Replace void or incomplete takes from the reserves in the same block. Verify: block counts (A-shallow, B-shallow, A-inward, B-inward) differ by at most one.
+- [ ] 2.2 Retake a void or incomplete take with the same participant and assignment; if that is not possible, record it as unavailable. Verify: block counts (A-shallow, B-shallow, A-inward, B-inward) differ by at most one.
 
 ## 3. Segmentation and blinded labeling
 

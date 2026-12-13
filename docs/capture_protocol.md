@@ -17,6 +17,8 @@ All three takes were recorded on 2026-12-10 by one volunteer (`data/pilot/35.MOV
 
 **Gate deviation.** The project lead locked 35° (best of the three) without re-piloting, under deadline pressure. The feature definitions are unchanged. Mitigations for final capture: participants keep the torso upright, and the camera is framed so that both knees and ankles stay visible throughout, including on inward reps. The first final session is run through `features --split final` and checked for pose validity before any further participant is recorded; if it shows the same failures, framing is corrected before continuing.
 
+**Cohort deviation (2026-12-13).** The final test set is four participants, not the planned eight plus two reserves. This was decided before any final scoring. The decision rule is unchanged: it needs at least six paired people for any other outcome, so the result will be inconclusive and the per-person numbers are descriptive only.
+
 Only the first passing angle is locked. One framing correction and repeat at a failed angle is allowed while the volunteer is comfortable. If no angle passes, final capture pauses for a scope decision.
 
 **Locked angle:** 35° (project-lead decision, 2026-12-10; pilot gate not passed, see above)
@@ -56,6 +58,10 @@ Label examples (for the labeler's training, with permission before any example l
 - Clips are presented in a seeded shuffle with opaque filenames and no audio, instruction, session position or predictions.
 - A second labeler independently scores four bounded final reps per participant, sampled from sorted opaque IDs with seed 441. Report the count reviewed, agreement and disagreements. Re-review disagreements blind. If no independent labeler is available, state that limitation.
 
+**Labeling deviation (2026-12-13).** Labels were not blind. One team member, who was also a participant and knew the script, watched the videos and reported that every rep matched its instruction; observed labels were entered from that report. No independent second labeler reviewed them. Rep bounds were drafted automatically from the knee-flexion angle, not segmented by hand.
+
+**Labeling deviation (2026-12-13).** Labels were not blind. A team member who was also a participant and knew the script reported that every rep matched its instruction, and observed labels follow that report. An AI assistant made a separate depth-only check from face-blurred still frames, which were sent to the AI service; it did not judge inward knee movement. No independent human second labeler reviewed the reps. Rep bounds were drafted automatically from the knee-flexion angle, not segmented by hand. All four sessions used arm A; first fault was inward for three and shallow for one.
+
 ## Video normalization
 
 Local video must be one upright stream at constant 30 fps. `features` rejects anything else and prints the normalization command:
@@ -65,6 +71,8 @@ ffmpeg -i <input> -map 0:v:0 -vf fps=30 -c:v libx264 -pix_fmt yuv420p -an <outpu
 ```
 
 Normalization is applied before annotation, so `reps.csv` frame indices refer to the normalized file. Record here any normalized file and the FFmpeg version: pilot takes normalized with FFmpeg 9.1 to `data/local/pilot/pilot_{35,45,55}.norm.mp4` (iPhone source: rotation -90, variable frame rate, audio).
+
+Final takes (2026-12-13): four videos normalized with FFmpeg 9.1 to `data/local/final/*.norm.mp4`.
 
 ## Public overlay check
 

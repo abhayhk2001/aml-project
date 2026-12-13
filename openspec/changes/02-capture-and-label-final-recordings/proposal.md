@@ -6,7 +6,7 @@ The self-recorded final set is the only data the frozen model is scored on. Phas
 
 ## What Changes
 
-- Consent and book at least six analyzable participants, targeting eight complete sessions plus two reserves.
+- Consent and record four participants, with no reserves. The final evaluation is descriptive: the decision rule needs six paired people, so its outcome is inconclusive.
 - Assign each recording an arm (A or B) and a fault order from a private per-participant script, in blocks of four.
 - Segment each 19-rep take, then label clips blind (seeded shuffle, opaque filenames, no audio, no instruction or session position) with the locked rubric wording.
 - Have a second labeler independently score four bounded reps per participant (seed 441) and resolve disagreements blind.

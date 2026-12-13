@@ -7,7 +7,7 @@ Phase 1 (`build-data-pose-features`) delivers manifest validation, the final-spl
 ## Decisions
 
 - **Process, not code.** Consent, scheduling, labeling and review are recorded in `data/local/admin/` and `docs/capture_protocol.md`. The validators in `src/data.py` and `src/features.py` are the automated gate.
-- **Eight sessions plus two reserves.** Six analyzable people is the minimum for a paired test. The extra sessions absorb void takes, since the plan's rule is to replace before freeze.
+- **Four participants, no reserves** (changed 2026-12-13 from eight plus two). Four is below the six that the decision rule needs, so the evaluation is descriptive and the outcome is inconclusive. The rule itself is unchanged. A void take is retaken by the same participant before the freeze.
 - **Blocks of four.** `(A, shallow)`, `(B, shallow)`, `(A, inward)`, `(B, inward)` balance arm and first fault across the cohort.
 - **Blind labeling.** Clips are shuffled with a seed and renamed opaque, so labelers cannot use session order, audio or instructions.
 - **Lock after review, before any model.** The preflight counts observed classes only for the coverage check. No model is loaded and no comparison metric is published.

@@ -18,7 +18,7 @@ Every recorded participant SHALL have written consent recorded under `data/local
 - **THEN** the session is kept, its participant ID is listed in `docs/capture_protocol.md` as the pilot volunteer, and the report states that one final participant also recorded the pilot takes
 
 ### Requirement: Session assignment and continuity
-The first eight usable recordings SHALL be assigned in blocks of four to `(A, shallow)`, `(B, shallow)`, `(A, inward)`, `(B, inward)`. Each recording SHALL be one continuous 19-rep take. Only the first protocol-valid complete take per person SHALL be included. A reserve replacing a void recording SHALL take the same assignment.
+The four final recordings SHALL be assigned as one block to `(A, shallow)`, `(B, shallow)`, `(A, inward)`, `(B, inward)`. Each recording SHALL be one continuous 19-rep take. Only the first protocol-valid complete take per person SHALL be included. A retake of a void recording SHALL keep the same assignment.
 
 #### Scenario: Interrupted take
 - **WHEN** a recording is interrupted mid-sequence
@@ -63,6 +63,6 @@ Before locking, the capture lead SHALL run `features --split final` without a mo
 ### Requirement: Lock and access control
 The capture lead SHALL run `features --split final --lock-capture` once manifests and videos are final. After locking, observed labels and final derived files SHALL be accessible only to capture staff until the freeze is written. The pipeline lead SHALL receive only the hash manifest.
 
-#### Scenario: Reserve used after lock
+#### Scenario: Session change after lock
 - **WHEN** a session must change after `capture_lock.json` exists
 - **THEN** the change is refused by the lock command and is recorded as a documented unavailable rep instead
