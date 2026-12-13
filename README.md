@@ -8,6 +8,20 @@ dataset and evaluated once on our own consented recordings.
 
 All commands run from this directory (the project root).
 
+## Published data
+
+Our labeled squat reps are on Zenodo: [KineSquat squat reps](https://zenodo.org/records/25166739),
+DOI [10.5281/zenodo.25166739](https://doi.org/10.5281/zenodo.25166739), CC BY 4.0.
+It holds 92 reps from 16 public web clips (14 people) and 19 reps from one
+self-recorded participant who agreed to publication. Each rep has its label, fault,
+quality status and 18 features. Per-frame MediaPipe landmarks are normalized to the
+ankle-midpoint origin and torso-length units. No video is included. The web clips
+are listed by source URL and time window.
+
+> Kashyap, A. H., & Gurikar, A. S. (2026). *KineSquat squat reps: body-normalized
+> pose landmarks and per-rep features from web and self-recorded video* (1.0.0)
+> [Data set]. Zenodo. https://doi.org/10.5281/zenodo.25166739
+
 ## Setup
 
 Requires Python 3.12. The pinned environment was resolved on macOS ARM64.
