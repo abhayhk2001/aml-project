@@ -194,6 +194,20 @@
     .facts { justify-content: flex-start; }
     .bars { gap: 3px; }
   }
+
+  /* Final test */
+  .block { margin-top: 28px; overflow-x: auto; }
+  .block h3 { margin: 24px 0 8px; font: 600 14px/1.3 var(--sans); color: var(--muted); }
+  .verdict { font: 400 30px/1.1 var(--serif); margin: 0 0 8px; text-transform: capitalize; }
+  .criteria { list-style: none; margin: 8px 0 0; padding: 0; font-size: 14px; color: var(--muted); }
+  .criteria li { padding: 6px 0; border-bottom: 1px solid var(--line); }
+  .criteria b { display: inline-block; width: 68px; color: var(--correct); font-weight: 600; }
+  .criteria li.unmet b { color: var(--inward); }
+  .val-table tr.sel { background: var(--panel-2); }
+  button.chip { font-family: inherit; cursor: pointer; }
+  .chip.warm { color: var(--dim); }
+  .bars { grid-template-columns: repeat(var(--n), 1fr); }
+  .detail { grid-template-columns: 1fr; }
 </style>
 </head>
 <body>
@@ -201,13 +215,13 @@
   <header class="masthead">
     <div>
       <p class="kicker">KineSquat · proof of concept · single-view squat</p>
-      <h1>Can a squat be judged from a single camera?</h1>
-      <p class="lede">Pose landmarks from one phone at 35° describe each rep. Score the take with all four frozen models, then compare where they agree and where they split.</p>
+      <h1>Does rep history improve squat assessment?</h1>
+      <p class="lede">Four frozen models, trained on public data, evaluated on four new recordings from one phone at 35°. Pick a person, score the take, and jump to any rep.</p>
     </div>
     <div class="facts">
-      <span class="fact"><b>1</b> participant</span>
+      <span class="fact"><b id="f-people"></b> participants</span>
       <span class="fact"><b>35°</b> camera angle</span>
-      <span class="fact"><b id="f-reps">19</b> reps</span>
+      <span class="fact"><b id="f-reps"></b> reps</span>
       <span class="fact"><b>4</b> models</span>
     </div>
   </header>
@@ -215,340 +229,208 @@
   <section class="stage">
     <div class="card player">
       <div class="frame"><video id="video" playsinline controls preload="metadata"></video></div>
-      <div class="takes" id="takes" role="group" aria-label="Choose a take"></div>
-      <p class="hint" id="hint">Scoring the 35° re-shoot.</p>
+      <div class="takes" id="takes" role="group" aria-label="Choose a participant"></div>
+      <p class="hint" id="hint"></p>
     </div>
 
     <div class="card score">
       <div class="score-head">
-        <span class="step">Score</span>
-        <span class="model-note">Four frozen models · each at its own threshold</span>
+        <span class="step" id="who"></span>
+        <span class="model-note">Four frozen models · results from the final test run</span>
       </div>
       <button class="score-btn" id="score-btn">Score this video</button>
-      <ol class="steps" id="steps">
-        <li><b>Score</b> the 35° re-shoot. All four models run on every rep they can score.</li>
-        <li><b>Read</b> each model's probability that a rep's form is incorrect.</li>
-        <li><b>Compare</b> the flags with each other and with the observed faults.</li>
-      </ol>
-
       <div class="results" id="results" hidden>
-        <table class="cmp" id="cmp">
-          <thead>
-            <tr><th>Model</th><th>Reps scored</th><th>Flagged</th><th>Agrees with observed</th><th>Mean p</th></tr>
-          </thead>
+        <table class="cmp">
+          <thead><tr><th>Model</th><th>Reps compared</th><th>Flagged</th><th>Agrees with observed</th><th>Balanced acc.</th></tr></thead>
           <tbody id="cmp-rows"></tbody>
         </table>
-        <div class="cmp-note" id="cmp-note"></div>
+        <div class="cmp-note"><p id="cmp-note"></p></div>
         <div class="strip" id="strip"></div>
         <div class="legend" id="legend"></div>
       </div>
     </div>
   </section>
 
+  <section class="card validation block">
+    <h2>Final test result</h2>
+    <p class="sub">Balanced accuracy per person, on the reps every model could score (the first three of each take are warm-up).</p>
+    <p class="verdict" id="verdict"></p>
+    <p class="sub" id="verdict-note"></p>
+    <table class="val-table"><thead id="ba-head"></thead><tbody id="ba-rows"></tbody></table>
+    <h3>Pooled over all participants</h3>
+    <table class="val-table"><thead id="rc-head"></thead><tbody id="rc-rows"></tbody></table>
+    <h3>Decision criteria</h3>
+    <ul class="criteria" id="criteria"></ul>
+  </section>
+
   <section class="detail">
     <div class="card">
       <h2>Knee flexion by rep</h2>
-      <p class="sub">Deepest knee bend in each rep, in degrees. Colour is the observed fault.</p>
-      <div class="bars" id="bars"></div>
-      <div class="axis"><span>rep 1</span><span>rep 19</span></div>
+      <p class="sub">Deepest knee bend in each of <span class="name"></span>'s reps, in degrees. Colour is the observed fault.</p>
+      <div class="bars is-on" id="bars"></div>
     </div>
-    <div class="card">
-      <h2>Pose overlay</h2>
-      <p class="sub">Landmarks drawn on the pilot take.</p>
-      <figure class="overlay-fig">
-        <img src="media/pose_overlay.png" alt="Pose landmarks drawn on a squat frame" loading="lazy">
-        <figcaption>Pose check from the pilot capture. Used to confirm landmark quality, not to score.</figcaption>
-      </figure>
-    </div>
-  </section>
-
-  <section class="card validation" id="validation">
-    <h2>External validation: web clips</h2>
-    <p class="sub">The same four frozen models, scored on labelled squat clips from public video. Aggregates only. Not the test set, and the counts are small.</p>
-    <div id="val-body"></div>
   </section>
 
   <section class="card table-card">
     <table>
-      <thead>
-        <tr>
-          <th>Rep</th><th>Observed</th><th id="th-models"></th>
-          <th>Features</th><th>Knee flex (°)</th><th>Hip flex (°)</th><th>Torso tilt (°)</th><th>Knee/ankle min</th>
-        </tr>
-      </thead>
+      <thead><tr id="head"></tr></thead>
       <tbody id="rows"></tbody>
     </table>
   </section>
 
+  <section class="card validation block">
+    <h2>External validation: web clips</h2>
+    <p class="sub">The same frozen models on labelled squat clips from public video. Not the test set.</p>
+    <div id="val-body"></div>
+  </section>
+
   <section class="caveats">
     <h2>Read this before the numbers</h2>
-    <ul id="caveats"></ul>
+    <ul>
+      <li>Four participants. This is too few to show a difference between models.</li>
+      <li>The faults were performed on instruction, in a fixed sequence. Chronological context cannot be separated from personalisation here.</li>
+      <li>Observed labels come from the team's review of the video. No independent second labelling is recorded.</li>
+      <li>The first three reps of each take have no history, so only the single-rep model scores them.</li>
+    </ul>
   </section>
-  <p class="foot">Built from the team's pilot data. Per-rep probabilities come from the frozen models in model/bundle.pkl, computed by the project's scoring code when the page is built (demo/make_demo.py).</p>
+  <p class="foot">Probabilities and flags are read from the final evaluation output (results/final), built by demo/make_demo.py. The page does not re-score anything.</p>
 </main>
 
-<script id="data" type="application/json">{"reps": [{"rep_index": 1, "fault": "shallow", "feature_status": "ok", "table": {"rep_index": 1, "fault": "shallow", "feature_status": "ok", "duration_seconds": 1.3333, "knee_flex_max": 47.2494, "hip_flex_max": 61.5638, "torso_tilt_max": 26.9089, "knee_ankle_ratio_min": 0.897}, "p": {"current": 0.2544, "history": null, "history_only": null, "smoothed": null}, "flag": {"current": false, "history": null, "history_only": null, "smoothed": null}}, {"rep_index": 2, "fault": "inward", "feature_status": "no_two_phases", "table": {"rep_index": 2, "fault": "inward", "feature_status": "no_two_phases", "duration_seconds": null, "knee_flex_max": null, "hip_flex_max": null, "torso_tilt_max": null, "knee_ankle_ratio_min": null}, "p": {"current": null, "history": null, "history_only": null, "smoothed": null}, "flag": {"current": null, "history": null, "history_only": null, "smoothed": null}}, {"rep_index": 3, "fault": "shallow", "feature_status": "ok", "table": {"rep_index": 3, "fault": "shallow", "feature_status": "ok", "duration_seconds": 0.9667, "knee_flex_max": 39.7598, "hip_flex_max": 48.3032, "torso_tilt_max": 21.0479, "knee_ankle_ratio_min": 0.904}, "p": {"current": 0.5903, "history": null, "history_only": null, "smoothed": null}, "flag": {"current": true, "history": null, "history_only": null, "smoothed": null}}, {"rep_index": 4, "fault": "inward", "feature_status": "ok", "table": {"rep_index": 4, "fault": "inward", "feature_status": "ok", "duration_seconds": 1.5333, "knee_flex_max": 63.6387, "hip_flex_max": 77.546, "torso_tilt_max": 30.985, "knee_ankle_ratio_min": 0.6655}, "p": {"current": 0.965, "history": null, "history_only": null, "smoothed": null}, "flag": {"current": true, "history": null, "history_only": null, "smoothed": null}}, {"rep_index": 5, "fault": "none", "feature_status": "ok", "table": {"rep_index": 5, "fault": "none", "feature_status": "ok", "duration_seconds": 1.3667, "knee_flex_max": 82.7123, "hip_flex_max": 97.4993, "torso_tilt_max": 35.6214, "knee_ankle_ratio_min": 0.8681}, "p": {"current": 0.2249, "history": null, "history_only": null, "smoothed": null}, "flag": {"current": false, "history": null, "history_only": null, "smoothed": null}}, {"rep_index": 6, "fault": "shallow", "feature_status": "no_two_phases", "table": {"rep_index": 6, "fault": "shallow", "feature_status": "no_two_phases", "duration_seconds": null, "knee_flex_max": null, "hip_flex_max": null, "torso_tilt_max": null, "knee_ankle_ratio_min": null}, "p": {"current": null, "history": null, "history_only": null, "smoothed": null}, "flag": {"current": null, "history": null, "history_only": null, "smoothed": null}}, {"rep_index": 7, "fault": "inward", "feature_status": "ok", "table": {"rep_index": 7, "fault": "inward", "feature_status": "ok", "duration_seconds": 1.2333, "knee_flex_max": 65.6509, "hip_flex_max": 86.5468, "torso_tilt_max": 39.5518, "knee_ankle_ratio_min": 0.5988}, "p": {"current": 0.993, "history": null, "history_only": null, "smoothed": null}, "flag": {"current": true, "history": null, "history_only": null, "smoothed": null}}, {"rep_index": 8, "fault": "none", "feature_status": "ok", "table": {"rep_index": 8, "fault": "none", "feature_status": "ok", "duration_seconds": 1.4, "knee_flex_max": 82.6971, "hip_flex_max": 100.2247, "torso_tilt_max": 36.7753, "knee_ankle_ratio_min": 0.8723}, "p": {"current": 0.1063, "history": null, "history_only": null, "smoothed": null}, "flag": {"current": false, "history": null, "history_only": null, "smoothed": null}}, {"rep_index": 9, "fault": "none", "feature_status": "ok", "table": {"rep_index": 9, "fault": "none", "feature_status": "ok", "duration_seconds": 1.3333, "knee_flex_max": 85.8037, "hip_flex_max": 102.7028, "torso_tilt_max": 36.4434, "knee_ankle_ratio_min": 0.8345}, "p": {"current": 0.115, "history": null, "history_only": null, "smoothed": null}, "flag": {"current": false, "history": null, "history_only": null, "smoothed": null}}, {"rep_index": 10, "fault": "shallow", "feature_status": "no_two_phases", "table": {"rep_index": 10, "fault": "shallow", "feature_status": "no_two_phases", "duration_seconds": null, "knee_flex_max": null, "hip_flex_max": null, "torso_tilt_max": null, "knee_ankle_ratio_min": null}, "p": {"current": null, "history": null, "history_only": null, "smoothed": null}, "flag": {"current": null, "history": null, "history_only": null, "smoothed": null}}, {"rep_index": 11, "fault": "none", "feature_status": "ok", "table": {"rep_index": 11, "fault": "none", "feature_status": "ok", "duration_seconds": 1.5, "knee_flex_max": 84.6961, "hip_flex_max": 92.8012, "torso_tilt_max": 28.0876, "knee_ankle_ratio_min": 0.9056}, "p": {"current": 0.0372, "history": null, "history_only": null, "smoothed": null}, "flag": {"current": false, "history": null, "history_only": null, "smoothed": null}}, {"rep_index": 12, "fault": "inward", "feature_status": "ok", "table": {"rep_index": 12, "fault": "inward", "feature_status": "ok", "duration_seconds": 1.0333, "knee_flex_max": 37.7029, "hip_flex_max": 52.3486, "torso_tilt_max": 24.5851, "knee_ankle_ratio_min": 0.8673}, "p": {"current": 0.5157, "history": null, "history_only": null, "smoothed": null}, "flag": {"current": true, "history": null, "history_only": null, "smoothed": null}}, {"rep_index": 13, "fault": "none", "feature_status": "ok", "table": {"rep_index": 13, "fault": "none", "feature_status": "ok", "duration_seconds": 1.5, "knee_flex_max": 83.8537, "hip_flex_max": 100.8713, "torso_tilt_max": 34.9623, "knee_ankle_ratio_min": 0.868}, "p": {"current": 0.0566, "history": null, "history_only": null, "smoothed": null}, "flag": {"current": false, "history": null, "history_only": null, "smoothed": null}}, {"rep_index": 14, "fault": "none", "feature_status": "ok", "table": {"rep_index": 14, "fault": "none", "feature_status": "ok", "duration_seconds": 1.5333, "knee_flex_max": 79.075, "hip_flex_max": 91.6272, "torso_tilt_max": 31.651, "knee_ankle_ratio_min": 0.9205}, "p": {"current": 0.0363, "history": 0.0, "history_only": 0.9996, "smoothed": 0.0363}, "flag": {"current": false, "history": false, "history_only": true, "smoothed": false}}, {"rep_index": 15, "fault": "none", "feature_status": "ok", "table": {"rep_index": 15, "fault": "none", "feature_status": "ok", "duration_seconds": 1.5667, "knee_flex_max": 87.7019, "hip_flex_max": 102.1254, "torso_tilt_max": 33.5189, "knee_ankle_ratio_min": 0.8317}, "p": {"current": 0.106, "history": 0.0, "history_only": 0.9997, "smoothed": 0.106}, "flag": {"current": false, "history": false, "history_only": true, "smoothed": false}}, {"rep_index": 16, "fault": "none", "feature_status": "ok", "table": {"rep_index": 16, "fault": "none", "feature_status": "ok", "duration_seconds": 1.4667, "knee_flex_max": 80.6617, "hip_flex_max": 98.0619, "torso_tilt_max": 34.1127, "knee_ankle_ratio_min": 0.8581}, "p": {"current": 0.0697, "history": 0.0, "history_only": 1.0, "smoothed": 0.0697}, "flag": {"current": false, "history": false, "history_only": true, "smoothed": false}}, {"rep_index": 17, "fault": "shallow", "feature_status": "ok", "table": {"rep_index": 17, "fault": "shallow", "feature_status": "ok", "duration_seconds": 0.7333, "knee_flex_max": 30.7592, "hip_flex_max": 45.0531, "torso_tilt_max": 23.2652, "knee_ankle_ratio_min": 0.8051}, "p": {"current": 0.9343, "history": 1.0, "history_only": 0.9999, "smoothed": 0.9343}, "flag": {"current": true, "history": true, "history_only": true, "smoothed": true}}, {"rep_index": 18, "fault": "inward", "feature_status": "ok", "table": {"rep_index": 18, "fault": "inward", "feature_status": "ok", "duration_seconds": 1.2667, "knee_flex_max": 60.6173, "hip_flex_max": 84.3799, "torso_tilt_max": 37.7278, "knee_ankle_ratio_min": 0.627}, "p": {"current": 0.9836, "history": 1.0, "history_only": 1.0, "smoothed": 0.9836}, "flag": {"current": true, "history": true, "history_only": true, "smoothed": true}}, {"rep_index": 19, "fault": "shallow", "feature_status": "ok", "table": {"rep_index": 19, "fault": "shallow", "feature_status": "ok", "duration_seconds": 0.9667, "knee_flex_max": 40.8449, "hip_flex_max": 54.996, "torso_tilt_max": 26.0334, "knee_ankle_ratio_min": 0.8095}, "p": {"current": 0.8237, "history": 0.9925, "history_only": 0.9999, "smoothed": 0.8237}, "flag": {"current": true, "history": true, "history_only": true, "smoothed": true}}], "counts": {"reps": 19, "pose_ok": 16, "labelled_reps": 16, "valid_targets": 6, "required": 14, "passed": false}, "models": [{"id": "current", "label": "Single rep", "threshold": 0.35, "n_scored": 16, "weight": null}, {"id": "history", "label": "3-rep history", "threshold": 0.5, "n_scored": 6, "weight": null}, {"id": "history_only", "label": "History only", "threshold": 0.35, "n_scored": 6, "weight": null}, {"id": "smoothed", "label": "Smoothed", "threshold": 0.35, "n_scored": 6, "weight": 1}], "takes": [{"key": "trial_35", "label": "35° re-shoot", "src": "media/trial_35.norm.mp4", "scored": true}, {"key": "pilot_35", "label": "35° pilot", "src": "media/pilot_35.norm.mp4", "scored": false}, {"key": "pilot_45", "label": "45° pilot", "src": "media/pilot_45.norm.mp4", "scored": false}, {"key": "pilot_55", "label": "55° pilot", "src": "media/pilot_55.norm.mp4", "scored": false}], "gate": {"category_counts": {"correct": 8, "inward": 4, "shallow": 4}, "earliest_example_rep": {"correct": 5, "inward": 4, "shallow": 1}, "labeled_reps_4_19": 16, "missing_categories": [], "of": 16, "passed": false, "required": 14, "valid_targets": 6}, "validation": {"n_clips": 16, "n_people": 14, "n_reps": 92, "models": {"current": {"balanced_accuracy": 0.6009004237288136, "recall_correct": 0.9830508474576272, "recall_incorrect": 0.21875, "n_correct": 59, "n_incorrect": 32}, "history": {"balanced_accuracy": 0.40625, "recall_correct": 0.8125, "recall_incorrect": 0.0, "n_correct": 32, "n_incorrect": 11}, "history_only": {"balanced_accuracy": 0.59375, "recall_correct": 0.1875, "recall_incorrect": 1.0, "n_correct": 32, "n_incorrect": 11}, "smoothed": {"balanced_accuracy": 0.5752840909090909, "recall_correct": 0.96875, "recall_incorrect": 0.18181818181818182, "n_correct": 32, "n_incorrect": 11}}}, "view_deg": 35, "n_people": 5}</script>
+<script id="data" type="application/json">{"models": [{"id": "current", "label": "Single rep"}, {"id": "history", "label": "3-rep history"}, {"id": "history_only", "label": "History only"}, {"id": "smoothed", "label": "Smoothed"}], "people": [{"id": "P01", "name": "Abhay", "src": "media/Abhay.norm.mp4", "reps": [{"rep": 1, "start": 1.57, "fault": "inward", "incorrect": true, "compared": false, "why": "warmup", "p": {"current": 0.9788, "history": null, "history_only": null, "smoothed": null}, "flag": {"current": true, "history": null, "history_only": null, "smoothed": null}, "f": {"knee_flex_max": 85.2334, "hip_flex_max": 71.8652, "torso_tilt_max": 18.0307, "knee_ankle_ratio_min": 0.6491}}, {"rep": 2, "start": 4.77, "fault": "shallow", "incorrect": true, "compared": false, "why": "warmup", "p": {"current": 0.9162, "history": null, "history_only": null, "smoothed": null}, "flag": {"current": true, "history": null, "history_only": null, "smoothed": null}, "f": {"knee_flex_max": 47.2694, "hip_flex_max": 42.341, "torso_tilt_max": 14.1501, "knee_ankle_ratio_min": 0.8249}}, {"rep": 3, "start": 7.33, "fault": "inward", "incorrect": true, "compared": false, "why": "warmup", "p": {"current": 0.9946, "history": null, "history_only": null, "smoothed": null}, "flag": {"current": true, "history": null, "history_only": null, "smoothed": null}, "f": {"knee_flex_max": 84.2158, "hip_flex_max": 79.0049, "torso_tilt_max": 21.6153, "knee_ankle_ratio_min": 0.564}}, {"rep": 4, "start": 10.13, "fault": "shallow", "incorrect": true, "compared": true, "why": "", "p": {"current": 0.9146, "history": 1.0, "history_only": 0.9303, "smoothed": 0.9146}, "flag": {"current": true, "history": true, "history_only": true, "smoothed": true}, "f": {"knee_flex_max": 38.0325, "hip_flex_max": 35.1214, "torso_tilt_max": 11.9799, "knee_ankle_ratio_min": 0.8121}}, {"rep": 5, "start": 13.07, "fault": "none", "incorrect": false, "compared": true, "why": "", "p": {"current": 0.0505, "history": 0.0, "history_only": 0.8121, "smoothed": 0.0505}, "flag": {"current": false, "history": false, "history_only": true, "smoothed": false}, "f": {"knee_flex_max": 97.3192, "hip_flex_max": 94.0687, "torso_tilt_max": 18.632, "knee_ankle_ratio_min": 0.8683}}, {"rep": 6, "start": 16.67, "fault": "inward", "incorrect": true, "compared": true, "why": "", "p": {"current": 0.9649, "history": 1.0, "history_only": 0.9916, "smoothed": 0.9649}, "flag": {"current": true, "history": true, "history_only": true, "smoothed": true}, "f": {"knee_flex_max": 79.545, "hip_flex_max": 79.1963, "torso_tilt_max": 25.1395, "knee_ankle_ratio_min": 0.5611}}, {"rep": 7, "start": 19.47, "fault": "shallow", "incorrect": true, "compared": true, "why": "", "p": {"current": 0.8373, "history": 0.0043, "history_only": 0.9741, "smoothed": 0.8373}, "flag": {"current": true, "history": false, "history_only": true, "smoothed": true}, "f": {"knee_flex_max": 45.963, "hip_flex_max": 54.1366, "torso_tilt_max": 22.1966, "knee_ankle_ratio_min": 0.772}}, {"rep": 8, "start": 22.17, "fault": "none", "incorrect": false, "compared": true, "why": "", "p": {"current": 0.2874, "history": 0.0, "history_only": 0.9784, "smoothed": 0.2874}, "flag": {"current": false, "history": false, "history_only": true, "smoothed": false}, "f": {"knee_flex_max": 77.5497, "hip_flex_max": 83.2194, "torso_tilt_max": 25.6884, "knee_ankle_ratio_min": 0.7757}}, {"rep": 9, "start": 25.2, "fault": "none", "incorrect": false, "compared": true, "why": "", "p": {"current": 0.1256, "history": 0.0, "history_only": 0.9295, "smoothed": 0.1256}, "flag": {"current": false, "history": false, "history_only": true, "smoothed": false}, "f": {"knee_flex_max": 78.5475, "hip_flex_max": 86.9546, "torso_tilt_max": 24.5322, "knee_ankle_ratio_min": 0.8046}}, {"rep": 10, "start": 28.43, "fault": "inward", "incorrect": true, "compared": true, "why": "", "p": {"current": 0.934, "history": 0.9996, "history_only": 0.9668, "smoothed": 0.934}, "flag": {"current": true, "history": true, "history_only": true, "smoothed": true}, "f": {"knee_flex_max": 75.4838, "hip_flex_max": 74.2987, "torso_tilt_max": 23.1354, "knee_ankle_ratio_min": 0.6963}}, {"rep": 11, "start": 31.27, "fault": "none", "incorrect": false, "compared": true, "why": "", "p": {"current": 0.0647, "history": 0.0, "history_only": 0.9877, "smoothed": 0.0647}, "flag": {"current": false, "history": false, "history_only": true, "smoothed": false}, "f": {"knee_flex_max": 88.0868, "hip_flex_max": 95.7234, "torso_tilt_max": 27.1031, "knee_ankle_ratio_min": 0.8184}}, {"rep": 12, "start": 34.17, "fault": "shallow", "incorrect": true, "compared": false, "why": "target_pose_unavailable", "p": {"current": null, "history": null, "history_only": null, "smoothed": null}, "flag": {"current": null, "history": null, "history_only": null, "smoothed": null}, "f": {"knee_flex_max": null, "hip_flex_max": null, "torso_tilt_max": null, "knee_ankle_ratio_min": null}}, {"rep": 13, "start": 36.57, "fault": "none", "incorrect": false, "compared": false, "why": "history_unavailable", "p": {"current": 0.0676, "history": null, "history_only": null, "smoothed": null}, "flag": {"current": false, "history": null, "history_only": null, "smoothed": null}, "f": {"knee_flex_max": 90.0476, "hip_flex_max": 95.3529, "torso_tilt_max": 24.8184, "knee_ankle_ratio_min": 0.8217}}, {"rep": 14, "start": 38.93, "fault": "none", "incorrect": false, "compared": false, "why": "history_unavailable", "p": {"current": 0.0608, "history": null, "history_only": null, "smoothed": null}, "flag": {"current": false, "history": null, "history_only": null, "smoothed": null}, "f": {"knee_flex_max": 92.5436, "hip_flex_max": 100.4214, "torso_tilt_max": 25.1285, "knee_ankle_ratio_min": 0.7802}}, {"rep": 15, "start": 41.8, "fault": "none", "incorrect": false, "compared": false, "why": "history_unavailable", "p": {"current": 0.2783, "history": null, "history_only": null, "smoothed": null}, "flag": {"current": false, "history": null, "history_only": null, "smoothed": null}, "f": {"knee_flex_max": 86.7657, "hip_flex_max": 89.8528, "torso_tilt_max": 23.8723, "knee_ankle_ratio_min": 0.7532}}, {"rep": 16, "start": 44.53, "fault": "none", "incorrect": false, "compared": true, "why": "", "p": {"current": 0.0213, "history": 0.0, "history_only": 0.9994, "smoothed": 0.0213}, "flag": {"current": false, "history": false, "history_only": true, "smoothed": false}, "f": {"knee_flex_max": 92.6077, "hip_flex_max": 97.7956, "torso_tilt_max": 24.5102, "knee_ankle_ratio_min": 0.8515}}, {"rep": 17, "start": 47.7, "fault": "inward", "incorrect": true, "compared": true, "why": "", "p": {"current": 0.9462, "history": 1.0, "history_only": 0.9993, "smoothed": 0.9462}, "flag": {"current": true, "history": true, "history_only": true, "smoothed": true}, "f": {"knee_flex_max": 86.6369, "hip_flex_max": 83.2393, "torso_tilt_max": 23.282, "knee_ankle_ratio_min": 0.658}}, {"rep": 18, "start": 50.37, "fault": "shallow", "incorrect": true, "compared": true, "why": "", "p": {"current": 0.7434, "history": 1.0, "history_only": 0.9955, "smoothed": 0.7434}, "flag": {"current": true, "history": true, "history_only": true, "smoothed": true}, "f": {"knee_flex_max": 46.3152, "hip_flex_max": 46.8233, "torso_tilt_max": 17.7659, "knee_ankle_ratio_min": 0.7091}}, {"rep": 19, "start": 52.87, "fault": "inward", "incorrect": true, "compared": true, "why": "", "p": {"current": 0.9312, "history": 1.0, "history_only": 0.9735, "smoothed": 0.9312}, "flag": {"current": true, "history": true, "history_only": true, "smoothed": true}, "f": {"knee_flex_max": 97.8355, "hip_flex_max": 89.0366, "torso_tilt_max": 22.0184, "knee_ankle_ratio_min": 0.6382}}], "ba": {"current": 1.0, "history": 0.9286, "history_only": 0.5, "smoothed": 1.0}}, {"id": "P02", "name": "Adithya", "src": "media/Adithya.norm.mp4", "reps": [{"rep": 1, "start": 2.57, "fault": "inward", "incorrect": true, "compared": false, "why": "warmup", "p": {"current": 0.9997, "history": null, "history_only": null, "smoothed": null}, "flag": {"current": true, "history": null, "history_only": null, "smoothed": null}, "f": {"knee_flex_max": 69.2629, "hip_flex_max": 48.3377, "torso_tilt_max": 12.6909, "knee_ankle_ratio_min": 0.5685}}, {"rep": 2, "start": 5.7, "fault": "shallow", "incorrect": true, "compared": false, "why": "warmup", "p": {"current": 0.8882, "history": null, "history_only": null, "smoothed": null}, "flag": {"current": true, "history": null, "history_only": null, "smoothed": null}, "f": {"knee_flex_max": 50.8462, "hip_flex_max": 46.8437, "torso_tilt_max": 14.2804, "knee_ankle_ratio_min": 0.7749}}, {"rep": 3, "start": 8.67, "fault": "inward", "incorrect": true, "compared": false, "why": "warmup", "p": {"current": 0.9998, "history": null, "history_only": null, "smoothed": null}, "flag": {"current": true, "history": null, "history_only": null, "smoothed": null}, "f": {"knee_flex_max": 62.8241, "hip_flex_max": 44.0871, "torso_tilt_max": 10.3969, "knee_ankle_ratio_min": 0.5732}}, {"rep": 4, "start": 11.67, "fault": "shallow", "incorrect": true, "compared": true, "why": "", "p": {"current": 0.9007, "history": 0.0, "history_only": 0.2251, "smoothed": 0.9007}, "flag": {"current": true, "history": false, "history_only": false, "smoothed": true}, "f": {"knee_flex_max": 58.8095, "hip_flex_max": 52.0329, "torso_tilt_max": 15.9866, "knee_ankle_ratio_min": 0.7575}}, {"rep": 5, "start": 14.77, "fault": "none", "incorrect": false, "compared": true, "why": "", "p": {"current": 0.4486, "history": 0.0, "history_only": 0.4294, "smoothed": 0.4486}, "flag": {"current": true, "history": false, "history_only": true, "smoothed": true}, "f": {"knee_flex_max": 68.2133, "hip_flex_max": 70.9556, "torso_tilt_max": 23.8346, "knee_ankle_ratio_min": 0.7398}}, {"rep": 6, "start": 18.17, "fault": "inward", "incorrect": true, "compared": true, "why": "", "p": {"current": 0.9991, "history": 1.0, "history_only": 0.458, "smoothed": 0.9991}, "flag": {"current": true, "history": true, "history_only": true, "smoothed": true}, "f": {"knee_flex_max": 67.5492, "hip_flex_max": 46.1668, "torso_tilt_max": 10.1862, "knee_ankle_ratio_min": 0.6356}}, {"rep": 7, "start": 20.77, "fault": "shallow", "incorrect": true, "compared": true, "why": "", "p": {"current": 0.9045, "history": 0.0, "history_only": 0.2777, "smoothed": 0.9045}, "flag": {"current": true, "history": false, "history_only": false, "smoothed": true}, "f": {"knee_flex_max": 52.2542, "hip_flex_max": 51.6664, "torso_tilt_max": 17.6647, "knee_ankle_ratio_min": 0.7239}}, {"rep": 8, "start": 23.87, "fault": "none", "incorrect": false, "compared": true, "why": "", "p": {"current": 0.487, "history": 0.0, "history_only": 0.4853, "smoothed": 0.487}, "flag": {"current": true, "history": false, "history_only": true, "smoothed": true}, "f": {"knee_flex_max": 72.7215, "hip_flex_max": 68.3292, "torso_tilt_max": 21.1474, "knee_ankle_ratio_min": 0.7308}}, {"rep": 9, "start": 27.07, "fault": "none", "incorrect": false, "compared": true, "why": "", "p": {"current": 0.4892, "history": 0.0, "history_only": 0.1752, "smoothed": 0.4892}, "flag": {"current": true, "history": false, "history_only": false, "smoothed": true}, "f": {"knee_flex_max": 72.7801, "hip_flex_max": 68.8061, "torso_tilt_max": 20.8392, "knee_ankle_ratio_min": 0.6942}}, {"rep": 10, "start": 30.93, "fault": "inward", "incorrect": true, "compared": true, "why": "", "p": {"current": 0.9991, "history": 1.0, "history_only": 0.3805, "smoothed": 0.9991}, "flag": {"current": true, "history": true, "history_only": true, "smoothed": true}, "f": {"knee_flex_max": 71.878, "hip_flex_max": 53.7759, "torso_tilt_max": 13.607, "knee_ankle_ratio_min": 0.5744}}, {"rep": 11, "start": 33.97, "fault": "shallow", "incorrect": true, "compared": true, "why": "", "p": {"current": 0.7408, "history": 0.0, "history_only": 0.1588, "smoothed": 0.7408}, "flag": {"current": true, "history": false, "history_only": false, "smoothed": true}, "f": {"knee_flex_max": 71.0408, "hip_flex_max": 62.615, "torso_tilt_max": 18.3643, "knee_ankle_ratio_min": 0.7178}}, {"rep": 12, "start": 37.03, "fault": "shallow", "incorrect": true, "compared": true, "why": "", "p": {"current": 0.8459, "history": 0.0012, "history_only": 0.103, "smoothed": 0.8459}, "flag": {"current": true, "history": false, "history_only": false, "smoothed": true}, "f": {"knee_flex_max": 58.4869, "hip_flex_max": 55.6752, "torso_tilt_max": 17.2261, "knee_ankle_ratio_min": 0.7114}}, {"rep": 13, "start": 40.27, "fault": "none", "incorrect": false, "compared": true, "why": "", "p": {"current": 0.156, "history": 0.0, "history_only": 0.1607, "smoothed": 0.156}, "flag": {"current": false, "history": false, "history_only": false, "smoothed": false}, "f": {"knee_flex_max": 75.0818, "hip_flex_max": 73.0952, "torso_tilt_max": 23.6948, "knee_ankle_ratio_min": 0.7762}}, {"rep": 14, "start": 43.13, "fault": "none", "incorrect": false, "compared": true, "why": "", "p": {"current": 0.3135, "history": 0.0, "history_only": 0.1302, "smoothed": 0.3135}, "flag": {"current": false, "history": false, "history_only": false, "smoothed": false}, "f": {"knee_flex_max": 69.7178, "hip_flex_max": 70.9869, "torso_tilt_max": 23.8504, "knee_ankle_ratio_min": 0.7052}}, {"rep": 15, "start": 46.23, "fault": "none", "incorrect": false, "compared": true, "why": "", "p": {"current": 0.499, "history": 0.0, "history_only": 0.4119, "smoothed": 0.499}, "flag": {"current": true, "history": false, "history_only": true, "smoothed": true}, "f": {"knee_flex_max": 68.1226, "hip_flex_max": 67.6971, "torso_tilt_max": 21.1993, "knee_ankle_ratio_min": 0.6963}}, {"rep": 16, "start": 49.63, "fault": "none", "incorrect": false, "compared": true, "why": "", "p": {"current": 0.6388, "history": 0.0, "history_only": 0.3892, "smoothed": 0.6388}, "flag": {"current": true, "history": false, "history_only": true, "smoothed": true}, "f": {"knee_flex_max": 74.0613, "hip_flex_max": 71.8665, "torso_tilt_max": 21.7255, "knee_ankle_ratio_min": 0.6639}}, {"rep": 17, "start": 52.77, "fault": "inward", "incorrect": true, "compared": true, "why": "", "p": {"current": 0.9974, "history": 1.0, "history_only": 0.5844, "smoothed": 0.9974}, "flag": {"current": true, "history": true, "history_only": true, "smoothed": true}, "f": {"knee_flex_max": 68.5072, "hip_flex_max": 55.1446, "torso_tilt_max": 15.7387, "knee_ankle_ratio_min": 0.5902}}, {"rep": 18, "start": 55.93, "fault": "shallow", "incorrect": true, "compared": true, "why": "", "p": {"current": 0.9588, "history": 0.0758, "history_only": 0.4834, "smoothed": 0.9588}, "flag": {"current": true, "history": false, "history_only": true, "smoothed": true}, "f": {"knee_flex_max": 59.7505, "hip_flex_max": 56.537, "torso_tilt_max": 18.5926, "knee_ankle_ratio_min": 0.651}}, {"rep": 19, "start": 58.93, "fault": "inward", "incorrect": true, "compared": true, "why": "", "p": {"current": 0.9973, "history": 1.0, "history_only": 0.4114, "smoothed": 0.9973}, "flag": {"current": true, "history": true, "history_only": true, "smoothed": true}, "f": {"knee_flex_max": 73.4662, "hip_flex_max": 55.533, "torso_tilt_max": 15.4062, "knee_ankle_ratio_min": 0.6187}}], "ba": {"current": 0.6429, "history": 0.7222, "history_only": 0.4921, "smoothed": 0.6429}}, {"id": "P03", "name": "Shubeeksh", "src": "media/Shubeeksh.norm.mp4", "reps": [{"rep": 1, "start": 3.73, "fault": "shallow", "incorrect": true, "compared": false, "why": "warmup", "p": {"current": 0.274, "history": null, "history_only": null, "smoothed": null}, "flag": {"current": false, "history": null, "history_only": null, "smoothed": null}, "f": {"knee_flex_max": 55.5091, "hip_flex_max": 58.1245, "torso_tilt_max": 17.865, "knee_ankle_ratio_min": 0.7721}}, {"rep": 2, "start": 7.17, "fault": "inward", "incorrect": true, "compared": false, "why": "warmup", "p": {"current": 0.8873, "history": null, "history_only": null, "smoothed": null}, "flag": {"current": true, "history": null, "history_only": null, "smoothed": null}, "f": {"knee_flex_max": 74.5085, "hip_flex_max": 77.8002, "torso_tilt_max": 22.8799, "knee_ankle_ratio_min": 0.5365}}, {"rep": 3, "start": 11.53, "fault": "shallow", "incorrect": true, "compared": false, "why": "warmup", "p": {"current": 0.1042, "history": null, "history_only": null, "smoothed": null}, "flag": {"current": false, "history": null, "history_only": null, "smoothed": null}, "f": {"knee_flex_max": 53.4451, "hip_flex_max": 55.3652, "torso_tilt_max": 17.6688, "knee_ankle_ratio_min": 0.918}}, {"rep": 4, "start": 15.03, "fault": "inward", "incorrect": true, "compared": true, "why": "", "p": {"current": 0.9905, "history": 1.0, "history_only": 0.9737, "smoothed": 0.9905}, "flag": {"current": true, "history": true, "history_only": true, "smoothed": true}, "f": {"knee_flex_max": 84.5382, "hip_flex_max": 88.0414, "torso_tilt_max": 26.9401, "knee_ankle_ratio_min": 0.4257}}, {"rep": 5, "start": 19.03, "fault": "none", "incorrect": false, "compared": true, "why": "", "p": {"current": 0.0021, "history": 0.0, "history_only": 0.9987, "smoothed": 0.0021}, "flag": {"current": false, "history": false, "history_only": true, "smoothed": false}, "f": {"knee_flex_max": 90.6006, "hip_flex_max": 101.01, "torso_tilt_max": 30.3796, "knee_ankle_ratio_min": 0.9083}}, {"rep": 6, "start": 22.7, "fault": "shallow", "incorrect": true, "compared": true, "why": "", "p": {"current": 0.0903, "history": 1.0, "history_only": 0.9962, "smoothed": 0.0903}, "flag": {"current": false, "history": true, "history_only": true, "smoothed": false}, "f": {"knee_flex_max": 49.9713, "hip_flex_max": 49.321, "torso_tilt_max": 15.2298, "knee_ankle_ratio_min": 0.9315}}, {"rep": 7, "start": 26.0, "fault": "inward", "incorrect": true, "compared": true, "why": "", "p": {"current": 0.9967, "history": 1.0, "history_only": 0.9915, "smoothed": 0.9967}, "flag": {"current": true, "history": true, "history_only": true, "smoothed": true}, "f": {"knee_flex_max": 78.0226, "hip_flex_max": 72.7054, "torso_tilt_max": 21.3944, "knee_ankle_ratio_min": 0.4717}}, {"rep": 8, "start": 30.0, "fault": "none", "incorrect": false, "compared": true, "why": "", "p": {"current": 0.0066, "history": 0.0, "history_only": 0.8807, "smoothed": 0.0066}, "flag": {"current": false, "history": false, "history_only": true, "smoothed": false}, "f": {"knee_flex_max": 92.0933, "hip_flex_max": 95.8655, "torso_tilt_max": 28.2776, "knee_ankle_ratio_min": 0.9249}}, {"rep": 9, "start": 33.33, "fault": "none", "incorrect": false, "compared": true, "why": "", "p": {"current": 0.0044, "history": 0.0, "history_only": 0.756, "smoothed": 0.0044}, "flag": {"current": false, "history": false, "history_only": true, "smoothed": false}, "f": {"knee_flex_max": 91.2406, "hip_flex_max": 96.8051, "torso_tilt_max": 28.0242, "knee_ankle_ratio_min": 0.8933}}, {"rep": 10, "start": 37.4, "fault": "shallow", "incorrect": true, "compared": true, "why": "", "p": {"current": 0.0317, "history": 1.0, "history_only": 0.9516, "smoothed": 0.0317}, "flag": {"current": false, "history": true, "history_only": true, "smoothed": false}, "f": {"knee_flex_max": 55.6116, "hip_flex_max": 55.5061, "torso_tilt_max": 16.6919, "knee_ankle_ratio_min": 0.9407}}, {"rep": 11, "start": 40.83, "fault": "none", "incorrect": false, "compared": true, "why": "", "p": {"current": 0.0142, "history": 0.0, "history_only": 0.748, "smoothed": 0.0142}, "flag": {"current": false, "history": false, "history_only": true, "smoothed": false}, "f": {"knee_flex_max": 93.8454, "hip_flex_max": 92.0517, "torso_tilt_max": 25.7172, "knee_ankle_ratio_min": 0.9032}}, {"rep": 12, "start": 44.43, "fault": "inward", "incorrect": true, "compared": true, "why": "", "p": {"current": 0.968, "history": 1.0, "history_only": 0.4817, "smoothed": 0.968}, "flag": {"current": true, "history": true, "history_only": true, "smoothed": true}, "f": {"knee_flex_max": 79.1828, "hip_flex_max": 74.6415, "torso_tilt_max": 21.1304, "knee_ankle_ratio_min": 0.5471}}, {"rep": 13, "start": 48.33, "fault": "none", "incorrect": false, "compared": true, "why": "", "p": {"current": 0.0047, "history": 0.0, "history_only": 0.4083, "smoothed": 0.0047}, "flag": {"current": false, "history": false, "history_only": true, "smoothed": false}, "f": {"knee_flex_max": 101.8289, "hip_flex_max": 107.6802, "torso_tilt_max": 26.3281, "knee_ankle_ratio_min": 0.857}}, {"rep": 14, "start": 51.83, "fault": "none", "incorrect": false, "compared": true, "why": "", "p": {"current": 0.0066, "history": 0.0, "history_only": 0.9794, "smoothed": 0.0066}, "flag": {"current": false, "history": false, "history_only": true, "smoothed": false}, "f": {"knee_flex_max": 95.1411, "hip_flex_max": 97.2718, "torso_tilt_max": 26.6496, "knee_ankle_ratio_min": 0.8937}}, {"rep": 15, "start": 55.53, "fault": "none", "incorrect": false, "compared": true, "why": "", "p": {"current": 0.0103, "history": 0.0, "history_only": 0.9962, "smoothed": 0.0103}, "flag": {"current": false, "history": false, "history_only": true, "smoothed": false}, "f": {"knee_flex_max": 91.277, "hip_flex_max": 89.5555, "torso_tilt_max": 23.7728, "knee_ankle_ratio_min": 0.8771}}, {"rep": 16, "start": 59.2, "fault": "none", "incorrect": false, "compared": true, "why": "", "p": {"current": 0.0085, "history": 0.0, "history_only": 0.9937, "smoothed": 0.0085}, "flag": {"current": false, "history": false, "history_only": true, "smoothed": false}, "f": {"knee_flex_max": 97.8583, "hip_flex_max": 101.1018, "torso_tilt_max": 29.9197, "knee_ankle_ratio_min": 0.8428}}, {"rep": 17, "start": 63.0, "fault": "shallow", "incorrect": true, "compared": true, "why": "", "p": {"current": 0.1779, "history": 1.0, "history_only": 0.9538, "smoothed": 0.1779}, "flag": {"current": false, "history": true, "history_only": true, "smoothed": false}, "f": {"knee_flex_max": 61.1329, "hip_flex_max": 52.3173, "torso_tilt_max": 13.5106, "knee_ankle_ratio_min": 0.9329}}, {"rep": 18, "start": 65.9, "fault": "inward", "incorrect": true, "compared": true, "why": "", "p": {"current": 0.9902, "history": 1.0, "history_only": 0.6592, "smoothed": 0.9902}, "flag": {"current": true, "history": true, "history_only": true, "smoothed": true}, "f": {"knee_flex_max": 87.7695, "hip_flex_max": 88.4444, "torso_tilt_max": 24.774, "knee_ankle_ratio_min": 0.4232}}, {"rep": 19, "start": 69.7, "fault": "shallow", "incorrect": true, "compared": true, "why": "", "p": {"current": 0.1832, "history": 1.0, "history_only": 0.9807, "smoothed": 0.1832}, "flag": {"current": false, "history": true, "history_only": true, "smoothed": false}, "f": {"knee_flex_max": 67.6358, "hip_flex_max": 55.4152, "torso_tilt_max": 13.1474, "knee_ankle_ratio_min": 0.9359}}], "ba": {"current": 0.75, "history": 1.0, "history_only": 0.5, "smoothed": 0.75}}, {"id": "P04", "name": "Vijay", "src": "media/Vijay.norm.mp4", "reps": [{"rep": 1, "start": 1.97, "fault": "inward", "incorrect": true, "compared": false, "why": "warmup", "p": {"current": 0.9446, "history": null, "history_only": null, "smoothed": null}, "flag": {"current": true, "history": null, "history_only": null, "smoothed": null}, "f": {"knee_flex_max": 62.5764, "hip_flex_max": 54.4726, "torso_tilt_max": 16.7642, "knee_ankle_ratio_min": 0.707}}, {"rep": 2, "start": 5.63, "fault": "shallow", "incorrect": true, "compared": false, "why": "warmup", "p": {"current": 0.8354, "history": null, "history_only": null, "smoothed": null}, "flag": {"current": true, "history": null, "history_only": null, "smoothed": null}, "f": {"knee_flex_max": 47.2046, "hip_flex_max": 42.5611, "torso_tilt_max": 15.1291, "knee_ankle_ratio_min": 0.8216}}, {"rep": 3, "start": 8.97, "fault": "inward", "incorrect": true, "compared": false, "why": "warmup", "p": {"current": 0.9895, "history": null, "history_only": null, "smoothed": null}, "flag": {"current": true, "history": null, "history_only": null, "smoothed": null}, "f": {"knee_flex_max": 82.0894, "hip_flex_max": 74.8147, "torso_tilt_max": 27.0656, "knee_ankle_ratio_min": 0.693}}, {"rep": 4, "start": 12.17, "fault": "shallow", "incorrect": true, "compared": true, "why": "", "p": {"current": 0.7407, "history": 0.0735, "history_only": 0.0346, "smoothed": 0.7407}, "flag": {"current": true, "history": false, "history_only": false, "smoothed": true}, "f": {"knee_flex_max": 49.2482, "hip_flex_max": 46.1953, "torso_tilt_max": 15.6936, "knee_ankle_ratio_min": 0.8384}}, {"rep": 5, "start": 15.33, "fault": "none", "incorrect": false, "compared": true, "why": "", "p": {"current": 0.007, "history": 0.0, "history_only": 0.0124, "smoothed": 0.007}, "flag": {"current": false, "history": false, "history_only": false, "smoothed": false}, "f": {"knee_flex_max": 104.0029, "hip_flex_max": 106.6345, "torso_tilt_max": 29.0547, "knee_ankle_ratio_min": 0.8992}}, {"rep": 6, "start": 19.2, "fault": "inward", "incorrect": true, "compared": true, "why": "", "p": {"current": 0.9461, "history": 0.9992, "history_only": 0.1486, "smoothed": 0.9461}, "flag": {"current": true, "history": true, "history_only": false, "smoothed": true}, "f": {"knee_flex_max": 78.6431, "hip_flex_max": 72.1651, "torso_tilt_max": 26.3058, "knee_ankle_ratio_min": 0.735}}, {"rep": 7, "start": 22.53, "fault": "shallow", "incorrect": true, "compared": true, "why": "", "p": {"current": 0.6307, "history": 0.0002, "history_only": 0.094, "smoothed": 0.6307}, "flag": {"current": true, "history": false, "history_only": false, "smoothed": true}, "f": {"knee_flex_max": 58.7221, "hip_flex_max": 55.588, "torso_tilt_max": 20.7335, "knee_ankle_ratio_min": 0.8102}}, {"rep": 8, "start": 25.37, "fault": "none", "incorrect": false, "compared": true, "why": "", "p": {"current": 0.0058, "history": 0.0, "history_only": 0.0824, "smoothed": 0.0058}, "flag": {"current": false, "history": false, "history_only": false, "smoothed": false}, "f": {"knee_flex_max": 101.9235, "hip_flex_max": 105.2745, "torso_tilt_max": 32.5783, "knee_ankle_ratio_min": 0.9274}}, {"rep": 9, "start": 28.2, "fault": "none", "incorrect": false, "compared": true, "why": "", "p": {"current": 0.0067, "history": 0.0, "history_only": 0.0198, "smoothed": 0.0067}, "flag": {"current": false, "history": false, "history_only": false, "smoothed": false}, "f": {"knee_flex_max": 107.7496, "hip_flex_max": 106.3727, "torso_tilt_max": 34.8175, "knee_ankle_ratio_min": 0.9243}}, {"rep": 10, "start": 31.13, "fault": "inward", "incorrect": true, "compared": true, "why": "", "p": {"current": 0.9763, "history": 1.0, "history_only": 0.0173, "smoothed": 0.9763}, "flag": {"current": true, "history": true, "history_only": false, "smoothed": true}, "f": {"knee_flex_max": 57.0089, "hip_flex_max": 50.9658, "torso_tilt_max": 18.5937, "knee_ankle_ratio_min": 0.7124}}, {"rep": 11, "start": 34.27, "fault": "none", "incorrect": false, "compared": true, "why": "", "p": {"current": 0.0082, "history": 0.0, "history_only": 0.019, "smoothed": 0.0082}, "flag": {"current": false, "history": false, "history_only": false, "smoothed": false}, "f": {"knee_flex_max": 108.1062, "hip_flex_max": 103.2727, "torso_tilt_max": 32.2719, "knee_ankle_ratio_min": 0.887}}, {"rep": 12, "start": 37.17, "fault": "shallow", "incorrect": true, "compared": false, "why": "target_pose_unavailable", "p": {"current": null, "history": null, "history_only": null, "smoothed": null}, "flag": {"current": null, "history": null, "history_only": null, "smoothed": null}, "f": {"knee_flex_max": null, "hip_flex_max": null, "torso_tilt_max": null, "knee_ankle_ratio_min": null}}, {"rep": 13, "start": 39.93, "fault": "none", "incorrect": false, "compared": false, "why": "history_unavailable", "p": {"current": 0.0126, "history": null, "history_only": null, "smoothed": null}, "flag": {"current": false, "history": null, "history_only": null, "smoothed": null}, "f": {"knee_flex_max": 108.6886, "hip_flex_max": 113.8387, "torso_tilt_max": 33.9899, "knee_ankle_ratio_min": 0.9141}}, {"rep": 14, "start": 42.43, "fault": "none", "incorrect": false, "compared": false, "why": "history_unavailable", "p": {"current": 0.0106, "history": null, "history_only": null, "smoothed": null}, "flag": {"current": false, "history": null, "history_only": null, "smoothed": null}, "f": {"knee_flex_max": 104.49, "hip_flex_max": 110.2643, "torso_tilt_max": 35.2256, "knee_ankle_ratio_min": 0.9307}}, {"rep": 15, "start": 44.9, "fault": "none", "incorrect": false, "compared": false, "why": "history_unavailable", "p": {"current": 0.0166, "history": null, "history_only": null, "smoothed": null}, "flag": {"current": false, "history": null, "history_only": null, "smoothed": null}, "f": {"knee_flex_max": 100.9008, "hip_flex_max": 104.6359, "torso_tilt_max": 37.424, "knee_ankle_ratio_min": 0.9379}}, {"rep": 16, "start": 47.27, "fault": "none", "incorrect": false, "compared": true, "why": "", "p": {"current": 0.0245, "history": 0.0, "history_only": 0.453, "smoothed": 0.0245}, "flag": {"current": false, "history": false, "history_only": true, "smoothed": false}, "f": {"knee_flex_max": 101.3145, "hip_flex_max": 97.6575, "torso_tilt_max": 33.4431, "knee_ankle_ratio_min": 0.8759}}, {"rep": 17, "start": 49.8, "fault": "inward", "incorrect": true, "compared": true, "why": "", "p": {"current": 0.8736, "history": 1.0, "history_only": 0.0071, "smoothed": 0.8736}, "flag": {"current": true, "history": true, "history_only": false, "smoothed": true}, "f": {"knee_flex_max": 82.8052, "hip_flex_max": 79.2961, "torso_tilt_max": 29.9555, "knee_ankle_ratio_min": 0.7696}}, {"rep": 18, "start": 52.6, "fault": "none", "incorrect": false, "compared": true, "why": "", "p": {"current": 0.2591, "history": 0.9661, "history_only": 0.0008, "smoothed": 0.2591}, "flag": {"current": false, "history": true, "history_only": false, "smoothed": false}, "f": {"knee_flex_max": 61.8907, "hip_flex_max": 61.8429, "torso_tilt_max": 24.7546, "knee_ankle_ratio_min": 0.8795}}, {"rep": 19, "start": 55.0, "fault": "inward", "incorrect": true, "compared": true, "why": "", "p": {"current": 0.9867, "history": 1.0, "history_only": 0.0004, "smoothed": 0.9867}, "flag": {"current": true, "history": true, "history_only": false, "smoothed": true}, "f": {"knee_flex_max": 68.9936, "hip_flex_max": 69.4841, "torso_tilt_max": 26.9434, "knee_ankle_ratio_min": 0.6731}}], "ba": {"current": 1.0, "history": 0.75, "history_only": 0.4167, "smoothed": 1.0}}], "mean_ba": {"current": 0.8482142857142857, "history": 0.8501984126984127, "history_only": 0.4771825396825397, "smoothed": 0.8482142857142857}, "decision": "inconclusive", "criteria": [{"detail": "nonzero n = 4", "met": false, "name": "at_least_6_nonzero_paired_differences"}, {"detail": "mean 0.20 pp, p = 1", "met": false, "name": "positive_mean_gain_with_p_below_.05"}, {"detail": "history 0.8502 vs history_only 0.4772", "met": true, "name": "history_beats_history_only_on_person_mean_balanced_accuracy"}, {"detail": "history 0.8502 vs smoothed 0.8482", "met": true, "name": "history_beats_smoothed_on_person_mean_balanced_accuracy"}, {"detail": "denominator 14", "met": true, "name": "nonzero_transition_denominator_correct_to_incorrect"}, {"detail": "denominator 14", "met": true, "name": "nonzero_transition_denominator_incorrect_to_correct"}, {"detail": "history 14 vs current 11", "met": true, "name": "history_hits_at_least_current_correct_to_incorrect"}, {"detail": "history 13 vs current 12", "met": true, "name": "history_hits_at_least_current_incorrect_to_correct"}], "paired": {"mean_difference_pp": 0.1984126984126984, "n_nonzero": 4, "n_total": 4, "p_denominator": 16, "p_numerator": 16, "p_two_sided": 1.0}, "recall": [{"label": "Good reps passed", "hits": {"current": [21, 26], "history": [25, 26], "history_only": [8, 26], "smoothed": [21, 26]}}, {"label": "Shallow reps caught", "hits": {"current": [10, 14], "history": [6, 14], "history_only": [8, 14], "smoothed": [10, 14]}}, {"label": "Inward-knee reps caught", "hits": {"current": [16, 16], "history": [16, 16], "history_only": [12, 16], "smoothed": [16, 16]}}, {"label": "Correct → incorrect changes", "hits": {"current": [11, 14], "history": [14, 14], "history_only": [10, 14], "smoothed": [11, 14]}}, {"label": "Incorrect → correct changes", "hits": {"current": [12, 14], "history": [13, 14], "history_only": [5, 14], "smoothed": [12, 14]}}], "validation": {"n_clips": 16, "n_people": 14, "n_reps": 92, "models": {"current": {"balanced_accuracy": 0.6009004237288136, "recall_correct": 0.9830508474576272, "recall_incorrect": 0.21875, "n_correct": 59, "n_incorrect": 32}, "history": {"balanced_accuracy": 0.40625, "recall_correct": 0.8125, "recall_incorrect": 0.0, "n_correct": 32, "n_incorrect": 11}, "history_only": {"balanced_accuracy": 0.59375, "recall_correct": 0.1875, "recall_incorrect": 1.0, "n_correct": 32, "n_incorrect": 11}, "smoothed": {"balanced_accuracy": 0.5752840909090909, "recall_correct": 0.96875, "recall_incorrect": 0.18181818181818182, "n_correct": 32, "n_incorrect": 11}}}}</script>
 <script>
 (() => {
   const D = JSON.parse(document.getElementById('data').textContent);
-  const MODELS = D.models;                      // [{id, label, threshold, n_scored, weight}]
+  const MODELS = D.models;
   const IDS = MODELS.map(m => m.id);
   const $ = (id) => document.getElementById(id);
   const FAULT_COLOUR = { none: 'var(--correct)', shallow: 'var(--shallow)', inward: 'var(--inward)' };
   const FAULT_LABEL = { none: 'correct', shallow: 'shallow', inward: 'inward' };
-  const MODEL_COLOUR = Object.fromEntries(IDS.map(id => [id, `var(--m-${id})`]));
+  const colour = id => `var(--m-${id})`;
   const fmt = (v, d = 1) => (v === null || v === undefined) ? '—' : Number(v).toFixed(d);
   const pct = v => (v === null || v === undefined) ? '—' : `${(v * 100).toFixed(0)}%`;
-  const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
-  const byId = Object.fromEntries(MODELS.map(m => [m.id, m]));
-
-  // ---- Takes
   const video = $('video');
-  const takesEl = $('takes');
-  let currentKey = null;
-  const scoredTake = D.takes.find(t => t.scored);
+  let person = D.people[0];
+  let scored = false;
 
-  function setTake(t) {
-    currentKey = t.key;
-    video.src = t.src;
-    video.load();
-    [...takesEl.children].forEach(b => b.setAttribute('aria-pressed', String(b.dataset.key === t.key)));
-    updateHint();
-  }
-  D.takes.forEach(t => {
-    const b = document.createElement('button');
-    b.className = 'take';
-    b.dataset.key = t.key;
-    b.setAttribute('aria-pressed', 'false');
-    b.innerHTML = `${t.label}${t.scored ? '<span class="tag">scored</span>' : ''}`;
-    b.addEventListener('click', () => setTake(t));
-    takesEl.appendChild(b);
-  });
-
-  // Scoring is available from page load and always covers the 35° re-shoot.
-  const btn = $('score-btn');
-  const hint = $('hint');
-  function updateHint() {
-    hint.textContent = currentKey === scoredTake.key
-      ? 'Scoring the 35° re-shoot.'
-      : 'Scoring applies to the 35° re-shoot. Switch back to score it.';
+  function seek(r) {
+    video.currentTime = r.start;
+    video.play().catch(() => {});
+    video.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
   }
 
-  // ---- Table header with one column per model
-  $('th-models').outerHTML = MODELS.map(m =>
-    `<th class="m" style="--c:${MODEL_COLOUR[m.id]}">${m.label}</th>`).join('');
-  $('f-reps').textContent = D.counts.reps;
+  function renderScore() {
+    $('cmp-rows').innerHTML = MODELS.map(m => {
+      const set = person.reps.filter(r => r.compared);
+      const flagged = set.filter(r => r.flag[m.id]).length;
+      const agree = set.filter(r => r.flag[m.id] === r.incorrect).length;
+      return `<tr class="is-on">
+        <td><span class="sw" style="--c:${colour(m.id)}"></span>${m.label}</td>
+        <td>${set.length}<span class="n"> / ${person.reps.length}</span></td>
+        <td>${flagged}</td><td>${agree} / ${set.length}</td><td>${pct(person.ba[m.id])}</td></tr>`;
+    }).join('');
+    const set = person.reps.filter(r => r.compared);
+    const same = set.filter(r => IDS.every(id => r.flag[id] === r.flag[IDS[0]])).length;
+    $('cmp-note').innerHTML = `All four models give the same flag on <b>${same} of ${set.length}</b> compared reps.`;
 
-  // ---- Table rows and knee-flexion chart, built once.
-  const rowsEl = $('rows');
-  const barsEl = $('bars');
-  const maxKnee = 100;
-  D.reps.forEach((r, i) => {
-    const tr = document.createElement('tr');
-    tr.style.setProperty('--i', i);
-    const f = r.table;
-    const cls = r.fault;
-    const modelCells = IDS.map(id =>
-      `<td class="mp dash" data-model="${id}" style="--c:${MODEL_COLOUR[id]}">—</td>`).join('');
-    tr.innerHTML = `
-      <td>${r.rep_index}</td>
-      <td><span class="pill"><i style="--c:${FAULT_COLOUR[cls]}"></i>${FAULT_LABEL[cls]}</span></td>
-      ${modelCells}
-      <td>${r.feature_status === 'ok' ? 'ok' : `<span class="dash">${r.feature_status.replace(/_/g, ' ')}</span>`}</td>
-      <td>${fmt(f.knee_flex_max)}</td>
-      <td>${fmt(f.hip_flex_max)}</td>
-      <td>${fmt(f.torso_tilt_max)}</td>
-      <td>${fmt(f.knee_ankle_ratio_min, 2)}</td>`;
-    rowsEl.appendChild(tr);
-
-    const col = document.createElement('div');
-    col.className = 'bar-col';
-    const ok = f.knee_flex_max !== null;
-    col.innerHTML = ok
-      ? `<div class="bar" style="--c:${FAULT_COLOUR[cls]};--i:${i};height:${(f.knee_flex_max / maxKnee) * 100}%" title="rep ${r.rep_index}: ${fmt(f.knee_flex_max)}°"></div><div class="bar-label">${r.rep_index}</div>`
-      : `<div class="bar nofeat" style="--i:${i}" title="rep ${r.rep_index}: no feature value"></div><div class="bar-label">${r.rep_index}</div>`;
-    barsEl.appendChild(col);
-  });
-  requestAnimationFrame(() => requestAnimationFrame(() => {
-    barsEl.classList.add('is-on');
-    rowsEl.querySelectorAll('tr').forEach(tr => tr.classList.add('is-on'));
-  }));
-  if (reduce) {
-    barsEl.classList.add('is-on');
-    rowsEl.querySelectorAll('tr').forEach(tr => tr.classList.add('is-on'));
+    $('strip').innerHTML = '';
+    person.reps.forEach(r => {
+      const c = document.createElement('button');
+      c.className = 'chip is-on' + (r.compared ? '' : ' warm');
+      c.style.setProperty('--c', FAULT_COLOUR[r.fault]);
+      c.innerHTML = `${r.rep}<div class="dots">${IDS.map(id =>
+        `<span class="dot${r.p[id] === null ? ' na' : r.flag[id] ? ' on' : ''}" style="--c:${colour(id)}"></span>`).join('')}</div>`;
+      c.title = `rep ${r.rep}: observed ${FAULT_LABEL[r.fault]}\n` + MODELS.map(m =>
+        `${m.label}: ${r.p[m.id] === null ? 'not scored' : r.p[m.id].toFixed(2) + (r.flag[m.id] ? ' (flag)' : '')}`).join('\n');
+      c.addEventListener('click', () => seek(r));
+      $('strip').appendChild(c);
+    });
   }
 
-  // ---- Score: the four models' probabilities are computed at build time by the project's code.
-  const results = $('results');
-  const strip = $('strip');
-  const reveal = (sel) => requestAnimationFrame(() => requestAnimationFrame(() => {
-    document.querySelectorAll(sel).forEach(el => el.classList.add('is-on'));
-  }));
+  function renderPerson() {
+    $('who').textContent = person.name;
+    document.querySelectorAll('.name').forEach(e => e.textContent = person.name);
+    [...$('takes').children].forEach(b => b.setAttribute('aria-pressed', String(b.textContent === person.name)));
+    [...$('ba-rows').children].forEach(tr => tr.classList.toggle('sel', tr.dataset.id === person.id));
+    $('hint').textContent = scored ? 'Click a rep to play it. Hover for each model\'s probability.' : `${person.reps.length} reps.`;
+    $('results').hidden = !scored;
+    if (scored) renderScore();
 
-  const obsIncorrect = r => r.fault !== 'none';
-  const pFmt = p => p.toFixed(2);
-
-  function renderComparison() {
-    // Per-model summary
-    $('cmp-rows').innerHTML = MODELS.map((m, i) => {
-      const scored = D.reps.filter(r => r.p[m.id] !== null);
-      const flagged = scored.filter(r => r.flag[m.id]).length;
-      const agree = scored.filter(r => r.flag[m.id] === obsIncorrect(r)).length;
-      const meanP = scored.length ? scored.reduce((s, r) => s + r.p[m.id], 0) / scored.length : null;
-      return `<tr class="" style="--i:${i}">
-        <td><span class="sw" style="--c:${MODEL_COLOUR[m.id]}"></span>${m.label}</td>
-        <td>${scored.length}<span class="n"> / ${D.counts.reps}</span></td>
-        <td>${flagged}</td>
-        <td>${scored.length ? `${agree} / ${scored.length}` : '—'}</td>
-        <td>${meanP === null ? '—' : meanP.toFixed(2)}</td>
-      </tr>`;
+    $('bars').style.setProperty('--n', person.reps.length);
+    $('bars').innerHTML = person.reps.map((r, i) => {
+      const k = r.f.knee_flex_max;
+      return `<div class="bar-col">${k === null
+        ? `<div class="bar nofeat" title="rep ${r.rep}: no feature value"></div>`
+        : `<div class="bar" style="--c:${FAULT_COLOUR[r.fault]};--i:${i};height:${Math.min(k / 140, 1) * 100}%" title="rep ${r.rep}: ${fmt(k)}°"></div>`
+      }<div class="bar-label">${r.rep}</div></div>`;
     }).join('');
 
-    // Reps where the models do not all give the same flag.
-    const splits = D.reps.map(r => {
-      const votes = IDS.filter(id => r.flag[id] !== null).map(id => ({ id, f: r.flag[id] }));
-      if (votes.length < 2 || votes.every(v => v.f === votes[0].f)) return null;
-      const flaggers = votes.filter(v => v.f).map(v => byId[v.id].label);
-      const clearers = votes.filter(v => !v.f).map(v => byId[v.id].label);
-      const obs = r.fault === 'none' ? 'observed correct' : `observed ${FAULT_LABEL[r.fault]}`;
-      const who = flaggers.length
-        ? `flagged by ${flaggers.join(', ')}; ${clearers.length ? `not by ${clearers.join(', ')}` : ''}`
-        : '';
-      return `<li><b>Rep ${r.rep_index}</b>: ${who.replace(/; $/, '')}. ${obs}.</li>`;
-    }).filter(Boolean);
-
-    // Coverage: which reps each history-based model could score at all.
-    const partial = MODELS.filter(m => m.n_scored < D.counts.reps && m.n_scored > 0);
-    const coverage = partial.map(m => {
-      const reps = D.reps.filter(r => r.p[m.id] !== null).map(r => r.rep_index);
-      return `<li><b>${m.label}</b> scores ${reps.length} reps (${reps[0]}–${reps[reps.length - 1]}): it needs the three reps before each rep to be pose-valid.</li>`;
-    });
-
-    const smoothed = byId.smoothed;
-    const smoothNote = smoothed && smoothed.weight === 1
-      ? `<li><b>Smoothed</b> selected weight 1 on the rep's own probability, so it gives the same numbers as the single-rep model.</li>` : '';
-
-    const agreeAll = D.reps.filter(r => {
-      const v = IDS.filter(id => r.flag[id] !== null).map(id => r.flag[id]);
-      return v.length > 1 && v.every(x => x === v[0]);
-    }).length;
-    const multi = D.reps.filter(r => IDS.filter(id => r.flag[id] !== null).length > 1).length;
-
-    $('cmp-note').innerHTML = `
-      <p>The models agree on <b>${agreeAll} of ${multi}</b> reps that more than one model scores.</p>
-      ${splits.length ? `<p>Where they split:</p><ul>${splits.join('')}</ul>` : '<p>No rep is split between models.</p>'}
-      ${coverage.length || smoothNote ? `<ul>${coverage.join('')}${smoothNote}</ul>` : ''}`;
+    $('rows').innerHTML = person.reps.map(r => `<tr class="is-on">
+      <td>${r.rep}</td>
+      <td><span class="pill"><i style="--c:${FAULT_COLOUR[r.fault]}"></i>${FAULT_LABEL[r.fault]}</span></td>
+      ${IDS.map(id => r.p[id] === null || !scored ? '<td class="mp dash">—</td>'
+        : `<td class="mp${r.flag[id] ? ' flag' : ''}" style="--c:${colour(id)}">${r.p[id].toFixed(2)}${r.flag[id] ? ' · flag' : ''}</td>`).join('')}
+      <td class="dash">${r.compared ? 'yes' : r.why.replace(/_/g, ' ')}</td>
+      <td>${fmt(r.f.knee_flex_max)}</td><td>${fmt(r.f.hip_flex_max)}</td>
+      <td>${fmt(r.f.torso_tilt_max)}</td><td>${fmt(r.f.knee_ankle_ratio_min, 2)}</td></tr>`).join('');
   }
 
-  function renderStrip() {
-    strip.innerHTML = '';
-    D.reps.forEach((r, i) => {
-      const c = document.createElement('div');
-      const observed = FAULT_LABEL[r.fault];
-      const scoredAny = IDS.some(id => r.p[id] !== null);
-      c.className = 'chip' + (scoredAny ? '' : ' nofeat');
-      c.style.setProperty('--i', i);
-      c.style.setProperty('--c', FAULT_COLOUR[r.fault]);
-      const dots = IDS.map(id => {
-        const na = r.p[id] === null;
-        const cls = na ? 'dot na' : (r.flag[id] ? 'dot on' : 'dot');
-        return `<span class="${cls}" style="--c:${MODEL_COLOUR[id]}"></span>`;
-      }).join('');
-      c.innerHTML = `${r.rep_index}<div class="dots">${dots}</div>`;
-      c.title = `rep ${r.rep_index}: observed ${observed}\n` + IDS.map(id =>
-        `${byId[id].label}: ${r.p[id] === null ? 'not scored' : pFmt(r.p[id]) + (r.flag[id] ? ' (flag)' : '')}`).join('\n');
-      strip.appendChild(c);
-    });
-    $('legend').innerHTML = [
-      ...IDS.map(id => `<span><i class="sw" style="--c:${MODEL_COLOUR[id]}"></i>${byId[id].label}</span>`),
-      '<span><span class="dot on" style="--c:var(--m-current)"></span>filled dot = flagged</span>',
-      '<span><span class="dot na"></span>dashed = not scored</span>',
-    ].join('');
-  }
+  $('f-people').textContent = D.people.length;
+  $('f-reps').textContent = D.people.reduce((s, p) => s + p.reps.length, 0);
+  const modelHeads = MODELS.map(m => `<th><span class="sw" style="--c:${colour(m.id)}"></span>${m.label}</th>`).join('');
+  $('head').innerHTML = '<th>Rep</th><th>Observed</th>' +
+    MODELS.map(m => `<th class="m" style="--c:${colour(m.id)}">${m.label}</th>`).join('') +
+    '<th>Compared</th><th>Knee flex (°)</th><th>Hip flex (°)</th><th>Torso tilt (°)</th><th>Knee/ankle min</th>';
 
-  function fillModelCells() {
-    [...rowsEl.children].forEach((tr, i) => {
-      const r = D.reps[i];
-      IDS.forEach(id => {
-        const cell = tr.querySelector(`td[data-model="${id}"]`);
-        const p = r.p[id];
-        if (p === null) { cell.className = 'mp dash'; cell.textContent = '—'; return; }
-        cell.className = 'mp' + (r.flag[id] ? ' flag' : '');
-        cell.textContent = pFmt(p) + (r.flag[id] ? ' · flag' : '');
-      });
-    });
-  }
+  $('verdict').textContent = D.decision;
+  const gain = D.paired.mean_difference_pp;
+  $('verdict-note').textContent = `3-rep history minus single rep: ${gain >= 0 ? '+' : ''}${gain.toFixed(2)} percentage points on average (two-sided p = ${D.paired.p_two_sided}).`;
+  $('ba-head').innerHTML = `<tr><th>Participant</th>${modelHeads}</tr>`;
+  $('ba-rows').innerHTML = D.people.map(p =>
+    `<tr data-id="${p.id}"><td>${p.name}</td>${IDS.map(id => `<td>${pct(p.ba[id])}</td>`).join('')}</tr>`).join('') +
+    `<tr><td><b>Mean</b></td>${IDS.map(id => `<td><b>${(D.mean_ba[id] * 100).toFixed(1)}%</b></td>`).join('')}</tr>`;
+  $('rc-head').innerHTML = `<tr><th>Measure</th>${modelHeads}</tr>`;
+  $('rc-rows').innerHTML = D.recall.map(row =>
+    `<tr><td>${row.label}</td>${IDS.map(id => `<td>${row.hits[id][0]} / ${row.hits[id][1]}</td>`).join('')}</tr>`).join('');
+  $('criteria').innerHTML = D.criteria.map(c =>
+    `<li class="${c.met ? '' : 'unmet'}"><b>${c.met ? 'Met' : 'Not met'}</b>${c.name.replace(/_/g, ' ')} (${c.detail})</li>`).join('');
 
-  btn.addEventListener('click', () => {
-    btn.dataset.ran = '1';
-    btn.disabled = true;
-    btn.classList.add('is-busy');
-    btn.textContent = 'Scoring…';
-    setTimeout(() => {
-      btn.classList.remove('is-busy');
-      btn.disabled = false;
-      btn.textContent = 'Score again';
-      renderComparison();
-      renderStrip();
-      fillModelCells();
-      results.hidden = false;
-      $('steps').hidden = true;
-      reveal('#cmp-rows tr');
-      reveal('.chip');
-      if (reduce) {
-        document.querySelectorAll('#cmp-rows tr, .chip').forEach(el => el.classList.add('is-on'));
-      }
-      hint.textContent = `Scored with ${MODELS.length} frozen models. Hover a chip for each model's probability.`;
-    }, reduce ? 0 : 480);
+  D.people.forEach(p => {
+    const b = document.createElement('button');
+    b.className = 'take';
+    b.textContent = p.name;
+    b.addEventListener('click', () => { person = p; video.src = p.src; renderPerson(); });
+    $('takes').appendChild(b);
+  });
+  $('legend').innerHTML = [
+    ...MODELS.map(m => `<span><i class="sw" style="--c:${colour(m.id)}"></i>${m.label}</span>`),
+    '<span><span class="dot on" style="--c:var(--m-current)"></span>filled = flagged</span>',
+    '<span><span class="dot na"></span>dashed = not scored</span>',
+  ].join('');
+  $('score-btn').addEventListener('click', () => {
+    scored = true;
+    $('score-btn').hidden = true;
+    renderPerson();
   });
 
-  // ---- External validation: aggregates only, or a pending note if none exist yet.
   const V = D.validation;
-  const vb = $('val-body');
-  if (!V) {
-    vb.innerHTML = '<div class="val-pending"><b>Validation pending.</b> Labels for the web clips have not been provided yet, so nothing has been scored. Results appear here after <code>tools/validate_web.py score</code> runs, then <code>demo/make_demo.py</code> rebuilds this page.</div>';
-  } else {
-    const best = IDS.reduce((a, id) => (V.models[id].balanced_accuracy > V.models[a].balanced_accuracy ? id : a), IDS[0]);
-    vb.innerHTML = `
-      <div class="val-kpis">
-        <div class="kpi"><b>${V.n_clips}</b><span>clips</span></div>
-        <div class="kpi"><b>${V.n_people}</b><span>people</span></div>
-        <div class="kpi"><b>${V.n_reps}</b><span>labelled reps</span></div>
-        <div class="kpi"><b>${pct(V.models[best].balanced_accuracy)}</b><span>best balanced accuracy · ${byId[best].label}</span></div>
-      </div>
-      <table class="val-table">
-        <thead><tr><th>Model</th><th>Balanced accuracy</th><th>Correct reps recalled</th><th>Incorrect reps caught</th></tr></thead>
-        <tbody>
-          ${IDS.map(id => {
-            const m = V.models[id];
-            return `<tr>
-              <td><span class="sw" style="--c:${MODEL_COLOUR[id]}"></span>${byId[id].label}</td>
-              <td>${pct(m.balanced_accuracy)}</td>
-              <td>${pct(m.recall_correct)}<span class="n">n=${m.n_correct}</span></td>
-              <td>${pct(m.recall_incorrect)}<span class="n">n=${m.n_incorrect}</span></td>
-            </tr>`;
-          }).join('')}
-        </tbody>
-      </table>`;
-  }
+  $('val-body').innerHTML = !V ? '<div class="val-pending"><b>Validation pending.</b></div>' : `
+    <div class="val-kpis">
+      <div class="kpi"><b>${V.n_clips}</b><span>clips</span></div>
+      <div class="kpi"><b>${V.n_people}</b><span>people</span></div>
+      <div class="kpi"><b>${V.n_reps}</b><span>labelled reps</span></div>
+    </div>
+    <table class="val-table">
+      <thead><tr><th>Model</th><th>Balanced accuracy</th><th>Correct reps recalled</th><th>Incorrect reps caught</th></tr></thead>
+      <tbody>${MODELS.map(m => {
+        const v = V.models[m.id];
+        return `<tr><td><span class="sw" style="--c:${colour(m.id)}"></span>${m.label}</td><td>${pct(v.balanced_accuracy)}</td>
+          <td>${pct(v.recall_correct)}<span class="n">n=${v.n_correct}</span></td>
+          <td>${pct(v.recall_incorrect)}<span class="n">n=${v.n_incorrect}</span></td></tr>`;
+      }).join('')}</tbody>
+    </table>`;
 
-  // ---- Caveats: derived from the data where possible.
-  const g = D.gate;
-  const uncovered = D.reps.filter(r => r.feature_status !== 'ok').map(r => r.rep_index);
-  const histModels = MODELS.filter(m => m.id !== 'current' && m.n_scored < D.counts.reps);
-  const caveats = [
-    `The pilot gate failed: ${g.valid_targets} of ${g.of} labelled reps had valid history features; the gate needed ${g.required}.`,
-    '35° was chosen by the project lead on 2026-12-10 without a passing gate. Treat these numbers as a demonstration, not a validated result.',
-    histModels.length
-      ? `The three history-based models score only ${histModels[0].n_scored} of ${D.counts.reps} reps, because each needs the three reps before it to be pose-valid. Their results on this take are not a full comparison.`
-      : '',
-    uncovered.length ? `Reps ${uncovered.join(', ')} have no valid features, so no model scores them.` : '',
-    'Observed faults are labels from the video. Model flags are predictions. One participant only.',
-  ].filter(Boolean);
-  $('caveats').innerHTML = caveats.map(c => `<li>${c}</li>`).join('');
-
-  // Start on the scored take.
-  setTake(scoredTake);
+  video.src = person.src;
+  renderPerson();
 })();
 </script>
 </body>

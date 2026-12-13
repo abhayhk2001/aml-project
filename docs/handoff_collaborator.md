@@ -14,12 +14,12 @@ The web-scraped reps and the self-recorded take are public on Zenodo as derived 
 
 ## 1. Website (local demo page)
 
-`demo/` is committed, including the participant's pilot and trial videos (about 113 MB). The participant consented to publishing them.
+The page shows the final test run: the four test videos, each labelled with its file name, and their results. The four videos (about 133 MB) are committed in `demo/media/`. The older pilot/trial videos are still committed there but the page no longer shows them.
 
 | File | What it is |
 |---|---|
 | `demo/index.html` | The built page. Open it directly in a browser, or serve it with `python -m http.server -d demo 8000` and go to `http://localhost:8000` |
-| `demo/media/` | Copies of the pilot/trial takes (`*.norm.mp4`) and the pose overlay |
+| `demo/media/` | Copies of the videos (`*.norm.mp4`) |
 | `demo/template.html` | Page template |
 | `demo/make_demo.py` | Rebuilds `index.html` and `media/` |
 
@@ -29,7 +29,7 @@ Rebuild it from the codebase root:
 .venv/bin/python demo/make_demo.py
 ```
 
-The script reads `data/derived/pilot/features.csv`, `data/derived/pilot/qc.json`, `model/bundle.pkl` and `data/local/pilot/*.norm.mp4`, plus `results/web/summary.json` if present. It computes probabilities with the project's own scoring code. It writes only inside `demo/`.
+The script reads `results/final/`, `data/derived/final/features.csv` and `data/local/final/`, plus `results/web/summary.json` if present. It does not re-score anything: probabilities come from `results/final/predictions.csv`. It writes only inside `demo/`.
 
 Rules:
 - Add no other person's video without that person's consent to public release.
