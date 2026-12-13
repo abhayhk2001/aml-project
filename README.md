@@ -1,6 +1,6 @@
-# KineLift
+# KineSquat
 
-Does repetition history improve squat form assessment? KineLift is a command-line
+Does repetition history improve squat form assessment? KineSquat is a command-line
 proof of concept that scores manually segmented, single-view bodyweight squats.
 It compares a model that uses the current rep alone with one that also uses the
 person's three previous reps. Models are trained on the public REHAB26-ViewAngles

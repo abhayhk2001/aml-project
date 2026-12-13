@@ -1,4 +1,4 @@
-# KineLift capture protocol
+# KineSquat capture protocol
 
 Status: **angle locked at 35° by project-lead decision on 2026-12-10, without a passing pilot gate** (see Gate deviation below). Fields still marked `PENDING` are filled in by the capture lead at the first final session. The locked angle here must equal the `--view` passed to `check-public` and recorded in `data/local/final/sessions.csv`.
 

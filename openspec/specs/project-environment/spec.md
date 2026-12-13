@@ -2,7 +2,7 @@
 
 ## Purpose
 
-Define the reproducible Python environment, version-control privacy rules, storage layout and setup documentation that keep KineLift runs repeatable and private data off shared storage.
+Define the reproducible Python environment, version-control privacy rules, storage layout and setup documentation that keep KineSquat runs repeatable and private data off shared storage.
 
 ## Requirements
 

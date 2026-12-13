@@ -1,4 +1,4 @@
-"""KineLift: single-rep versus repetition-history squat assessment."""
+"""KineSquat: single-rep versus repetition-history squat assessment."""
 
 
 class ValidationError(Exception):

@@ -2,7 +2,7 @@
 
 ## Why
 
-The self-recorded final set is the only data the frozen model is scored on. Phase 2 of `planning/kinelift_implementation_plan.md` (§5) produces it, and Phase 3 binds it through `data/local/final/capture_lock.json`. Recording and labeling must follow the pilot-approved protocol exactly, or the single final evaluation cannot be interpreted. Phase 2 was scheduled for Dec 7 and is now past due, so the work is on the critical path.
+The self-recorded final set is the only data the frozen model is scored on. Phase 2 of `planning/kinesquat_implementation_plan.md` (§5) produces it, and Phase 3 binds it through `data/local/final/capture_lock.json`. Recording and labeling must follow the pilot-approved protocol exactly, or the single final evaluation cannot be interpreted. Phase 2 was scheduled for Dec 7 and is now past due, so the work is on the critical path.
 
 ## What Changes
 

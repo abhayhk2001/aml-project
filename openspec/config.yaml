@@ -2,8 +2,8 @@ schema: spec-driven
 
 # Project context (optional)
 context: |
-  KineLift is a UIUC CS 441 course project due Sunday, December 13, 2026, 11:59 p.m. Central.
-  Source of truth for the work: ../planning/kinelift_implementation_plan.md (paths relative to this codebase folder).
+  KineSquat is a UIUC CS 441 course project due Sunday, December 13, 2026, 11:59 p.m. Central.
+  Source of truth for the work: ../planning/kinesquat_implementation_plan.md (paths relative to this codebase folder).
   Order of work and dependencies: openspec/ROADMAP.md.
   Two team members share this change set. Put shared decisions in the artifacts, not in chat.
   Label convention: semantic label 1 = correct, 0 = incorrect. p = probability of incorrect.

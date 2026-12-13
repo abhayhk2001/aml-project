@@ -37,7 +37,7 @@ Rules:
 
 ## 2. Web-scraped validation zip
 
-The file is `kinelift_web_validation.zip` (46 MB), in the project folder outside this repo. Share it on team storage only, and **never commit or redistribute it**, because the clips are third-party YouTube content.
+The file is `kinesquat_web_validation.zip` (46 MB), in the project folder outside this repo. Share it on team storage only, and **never commit or redistribute it**, because the clips are third-party YouTube content.
 
 The zip contains the 19 cut clips plus orphans, pose caches, `sources.csv`, `reps.csv` (92 labeled reps), `tools/validate_web.py`, `tools/draft_reps.py`, the reference results and `SHA256SUMS`. Its `README.txt` has the full list.
 
@@ -45,7 +45,7 @@ To reproduce the external validation:
 
 ```sh
 # from the codebase root (tools/ is already in git)
-unzip ../kinelift_web_validation.zip -d /tmp/kv
+unzip ../kinesquat_web_validation.zip -d /tmp/kv
 cp -R /tmp/kv/kinelift_web_validation/data/local/web data/local/
 .venv/bin/python tools/validate_web.py score    # uses results/public/model/, then model/
 .venv/bin/python -c "import json,sys; a,b=(json.load(open(p)) for p in sys.argv[1:]); a.pop('model_dir'); b.pop('model_dir'); print('match' if a==b else 'DIFFERENT')" results/web/summary.json /tmp/kv/kinelift_web_validation/results_web_reference/summary.json

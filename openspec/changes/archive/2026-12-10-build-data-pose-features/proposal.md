@@ -2,7 +2,7 @@
 
 ## Why
 
-Phase 0 delivered the environment and the `python -m src` entry point, but `check-public` and `features` have no handlers. Phase 1 of `planning/kinelift_implementation_plan.md` (§4) must prove the data path before participant capture: the public audit, the pose adapters, the per-rep feature contract and the pilot gate that fixes the camera angle. Capture (Phase 2) and training (Phase 3) both consume `features.csv` and `qc.json`. Until these exist, neither phase can start.
+Phase 0 delivered the environment and the `python -m src` entry point, but `check-public` and `features` have no handlers. Phase 1 of `planning/kinesquat_implementation_plan.md` (§4) must prove the data path before participant capture: the public audit, the pose adapters, the per-rep feature contract and the pilot gate that fixes the camera angle. Capture (Phase 2) and training (Phase 3) both consume `features.csv` and `qc.json`. Until these exist, neither phase can start.
 
 Inspecting the downloaded release found one contradiction with the plan. The plan and the Zenodo record say the released 2D arrays hold pixel coordinates. All 15 squat arrays actually hold normalized [0,1] image coordinates. The record does not state the video resolution, and missing detections are stored as all-zero rows (up to 284 frames per stream), not NaN. The team chose to keep the released route and rescale each stream by its measured video width and height. The team will record this deviation from the documented format.
 

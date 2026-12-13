@@ -24,7 +24,7 @@ VIEW_ANGLES = (35, 45, 55)
 def build_parser():
     parser = argparse.ArgumentParser(
         prog="python -m src",
-        description="KineLift squat assessment pipeline.",
+        description="KineSquat squat assessment pipeline.",
     )
     commands = parser.add_subparsers(dest="command", metavar="COMMAND", required=True)
 

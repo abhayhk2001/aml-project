@@ -2,7 +2,7 @@
 
 ## Why
 
-KineLift has a detailed implementation plan (`planning/kinelift_implementation_plan.md`) but no source tree. The project is due Dec 13, 2026, and capture, public-data work and model code all depend on one reproducible environment, one command entry point and strict rules for where private data lives. Phase 0 (due Dec 4) must land first so Phase 1 adapters and the pilot can start.
+KineSquat has a detailed implementation plan (`planning/kinesquat_implementation_plan.md`) but no source tree. The project is due Dec 13, 2026, and capture, public-data work and model code all depend on one reproducible environment, one command entry point and strict rules for where private data lives. Phase 0 (due Dec 4) must land first so Phase 1 adapters and the pilot can start.
 
 ## What Changes
 

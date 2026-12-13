@@ -2,7 +2,7 @@
 
 ## Purpose
 
-Define the single `python -m src` command line that every KineLift phase plugs into: its four subcommands, their arguments, lazy handler loading and failure reporting.
+Define the single `python -m src` command line that every KineSquat phase plugs into: its four subcommands, their arguments, lazy handler loading and failure reporting.
 
 ## Requirements
 

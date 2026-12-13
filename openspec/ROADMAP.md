@@ -1,6 +1,6 @@
-# KineLift roadmap
+# KineSquat roadmap
 
-Shared order of work for the remaining phases of `../planning/kinelift_implementation_plan.md`. Each row is one OpenSpec change. Update status in the change's own `README.md`, not in chat.
+Shared order of work for the remaining phases of `../planning/kinesquat_implementation_plan.md`. Each row is one OpenSpec change. Update status in the change's own `README.md`, not in chat.
 
 | # | Change | Phase | Depends on | Blocks | Suggested owner |
 |---|---|---|---|---|---|

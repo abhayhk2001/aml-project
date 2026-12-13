@@ -2,7 +2,7 @@
 
 ## 0. Preflight (stop if any check fails)
 
-- [ ] 0.1 Course spec and approved-disclosure list read. Verify: `test -f planning/kinelift_implementation_plan.md` and `test -f ../proposal/cs441_final_project_spec.txt` (paths relative to the codebase folder; adjust if the workspace is moved).
+- [ ] 0.1 Course spec and approved-disclosure list read. Verify: `test -f planning/kinesquat_implementation_plan.md` and `test -f ../proposal/cs441_final_project_spec.txt` (paths relative to the codebase folder; adjust if the workspace is moved).
 - [ ] 0.2 Method and data sections can start now. Verify: this check passes without `results/final/` present.
 - [ ] 0.3 Results sections need the verified hand-off. Verify before quoting any number: `test -d results/final` and `openspec/changes/08-run-frozen-evaluation/tasks.md` shows 2.1 and 2.2 checked.
 

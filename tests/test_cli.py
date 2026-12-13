@@ -96,7 +96,7 @@ class DispatchTests(unittest.TestCase):
         self.assertEqual(seen["pose_source"], "released")
 
     def test_missing_module_names_it(self):
-        missing = "src._kinelift_missing_module"
+        missing = "src._kinesquat_missing_module"
         with mock.patch.dict(cli.HANDLERS, {"train": (missing, "run")}):
             status, _, err = run_main(["train"])
         self.assertNotEqual(status, 0)

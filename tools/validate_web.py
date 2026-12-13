@@ -1,4 +1,4 @@
-"""External validation of the frozen KineLift models on a small set of labeled web clips.
+"""External validation of the frozen KineSquat models on a small set of labeled web clips.
 
 This is not the test set. It never tunes anything and never touches data/local/final.
 
@@ -194,7 +194,7 @@ def score(args) -> int:
                         r["feature_status"], x["role"], *cells])
 
     summary = {
-        "note": "External validation on web clips; not the KineLift test set. Frozen models, no tuning.",
+        "note": "External validation on web clips; not the KineSquat test set. Frozen models, no tuning.",
         "model_dir": str(model_dir.relative_to(ROOT) if model_dir.is_relative_to(ROOT) else model_dir),
         "n_clips": len({r["recording_id"] for r in rows}),
         "n_people": len({r["person_id"] for r in rows}),

@@ -1,4 +1,4 @@
-# KineLift environment: Python 3.12.
+# KineSquat environment: Python 3.12.
 #
 # Direct dependencies (the versions the plan fixes).
 mediapipe==0.10.20

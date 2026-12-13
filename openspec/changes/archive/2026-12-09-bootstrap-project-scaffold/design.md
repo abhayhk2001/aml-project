@@ -2,7 +2,7 @@
 
 ## Context
 
-Source is `planning/kinelift_implementation_plan.md` §2–3. `codebase/` is the project root and working directory for all commands. No source exists yet. Later phases add `data.py`, `pose.py`, `features.py`, `train.py`, `evaluate.py`; this change must not depend on them.
+Source is `planning/kinesquat_implementation_plan.md` §2–3. `codebase/` is the project root and working directory for all commands. No source exists yet. Later phases add `data.py`, `pose.py`, `features.py`, `train.py`, `evaluate.py`; this change must not depend on them.
 
 ## Goals / Non-Goals
 
