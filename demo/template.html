@@ -1,0 +1,554 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>KineLift · squat form, 35° pilot</title>
+<style>
+  :root {
+    --ink: #0d1014;
+    --panel: #151a21;
+    --panel-2: #1b222b;
+    --line: #262e39;
+    --text: #eef1f5;
+    --muted: #8d97a7;
+    --dim: #7d8799;
+    --correct: #b7f06a;
+    --shallow: #7db4ff;
+    --inward: #f4b860;
+    --m-current: #eef1f5;
+    --m-history: #c9a7ff;
+    --m-history_only: #6fd6c4;
+    --m-smoothed: #ffd166;
+    --ease-out: cubic-bezier(0.23, 1, 0.32, 1);
+    --serif: "Iowan Old Style", "Palatino Linotype", Palatino, Georgia, serif;
+    --sans: -apple-system, BlinkMacSystemFont, "SF Pro Text", "Helvetica Neue", system-ui, sans-serif;
+  }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; background: var(--ink); color: var(--text); }
+  body { font: 16px/1.5 var(--sans); -webkit-font-smoothing: antialiased; min-height: 100vh; }
+  main { max-width: 1320px; margin: 0 auto; padding: 0 40px; }
+
+  /* Masthead */
+  .masthead { padding: 44px 0 28px; display: grid; grid-template-columns: 1fr auto; gap: 24px; align-items: end; }
+  .kicker { margin: 0 0 14px; font-size: 13px; letter-spacing: .12em; text-transform: uppercase; color: var(--muted); }
+  h1 { margin: 0; font: 400 clamp(34px, 3.4vw, 50px)/1.08 var(--serif); letter-spacing: -.01em; max-width: 18ch; }
+  .lede { margin: 14px 0 0; color: var(--muted); max-width: 60ch; font-size: 17px; }
+  .facts { display: flex; gap: 8px; flex-wrap: wrap; justify-content: flex-end; }
+  .fact { border: 1px solid var(--line); border-radius: 999px; padding: 6px 12px; font-size: 13px; color: var(--muted); white-space: nowrap; }
+  .fact b { color: var(--text); font-weight: 600; }
+
+  /* Stage */
+  .stage { display: grid; grid-template-columns: minmax(0, 5fr) minmax(0, 6fr); gap: 28px; align-items: start; }
+  @media (max-width: 980px) { .stage { grid-template-columns: 1fr; } }
+  .card { background: var(--panel); border: 1px solid var(--line); border-radius: 18px; padding: 22px; }
+
+  .player .frame {
+    background: #000; border-radius: 12px; overflow: hidden;
+    aspect-ratio: 9 / 16; max-height: 74vh; margin: 0 auto; width: min(100%, calc(74vh * 9 / 16));
+  }
+  .player video { width: 100%; height: 100%; display: block; object-fit: contain; background: #000; }
+  .takes { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 14px; }
+  .take {
+    font: inherit; font-size: 14px; color: var(--muted); background: transparent;
+    border: 1px solid var(--line); border-radius: 999px; padding: 7px 14px; cursor: pointer;
+    transition: color 180ms var(--ease-out), border-color 180ms var(--ease-out), background-color 180ms var(--ease-out), transform 160ms var(--ease-out);
+  }
+  .take:active { transform: scale(0.97); }
+  .take[aria-pressed="true"] { color: var(--ink); background: var(--text); border-color: var(--text); }
+  .take .tag { font-size: 11px; margin-left: 6px; opacity: .8; }
+  @media (hover: hover) and (pointer: fine) {
+    .take:hover { color: var(--text); border-color: #3a4451; }
+    .take[aria-pressed="true"]:hover { color: var(--ink); }
+  }
+  .hint { margin: 14px 0 0; color: var(--muted); font-size: 14px; min-height: 1.5em; }
+
+  /* Score panel */
+  .score-head { display: flex; justify-content: space-between; align-items: baseline; gap: 12px; margin-bottom: 14px; }
+  .step { font: 400 26px/1 var(--serif); }
+  .model-note { font-size: 13px; color: var(--muted); text-align: right; }
+  .score-btn {
+    width: 100%; font: 600 18px/1 var(--sans); color: var(--ink); background: var(--correct);
+    border: 0; border-radius: 14px; padding: 20px 22px; cursor: pointer;
+    transition: background-color 220ms var(--ease-out), color 220ms var(--ease-out), opacity 220ms var(--ease-out), transform 160ms var(--ease-out);
+  }
+  .score-btn:active:not(:disabled) { transform: scale(0.97); }
+  .score-btn:disabled { background: var(--panel-2); color: var(--muted); cursor: not-allowed; }
+  .score-btn.is-busy { background: var(--panel-2); color: var(--text); }
+  @media (hover: hover) and (pointer: fine) {
+    .score-btn:hover:not(:disabled) { background: #c6f57f; }
+  }
+
+  .steps { list-style: none; margin: 22px 0 0; padding: 0; counter-reset: s; display: grid; gap: 12px; }
+  .steps li { counter-increment: s; position: relative; padding-left: 40px; color: var(--muted); font-size: 15px; }
+  .steps li::before {
+    content: counter(s); position: absolute; left: 0; top: 0; width: 26px; height: 26px; border-radius: 50%;
+    display: grid; place-items: center; font-size: 13px; font-weight: 600; color: var(--muted); border: 1px solid var(--line);
+  }
+  .steps b { color: var(--text); font-weight: 600; }
+  .steps[hidden] { display: none; }
+
+  .results { margin-top: 22px; }
+  .results[hidden] { display: none; }
+  .sw { display: inline-block; width: 9px; height: 9px; border-radius: 50%; background: var(--c); margin-right: 9px; vertical-align: 1px; }
+  .cmp { width: 100%; border-collapse: collapse; font-size: 14px; font-variant-numeric: tabular-nums; }
+  .cmp th, .cmp td { padding: 9px 8px; border-bottom: 1px solid var(--line); text-align: right; white-space: nowrap; }
+  .cmp th:first-child, .cmp td:first-child { text-align: left; }
+  .cmp th { color: var(--muted); font-weight: 500; font-size: 11px; text-transform: uppercase; letter-spacing: .06em; }
+  .cmp .n { color: var(--muted); font-size: 12px; }
+  .cmp tbody tr { opacity: 0; transform: translateY(6px); transition: opacity 260ms var(--ease-out), transform 260ms var(--ease-out); transition-delay: calc(var(--i) * 45ms); }
+  .cmp tbody tr.is-on { opacity: 1; transform: none; }
+  .cmp-note { margin: 14px 0 0; color: var(--muted); font-size: 14px; line-height: 1.6; }
+  .cmp-note b { color: var(--text); font-weight: 600; }
+  .cmp-note ul { margin: 6px 0 0; padding-left: 18px; }
+  .cmp-note li + li { margin-top: 3px; }
+
+  .strip { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 18px; }
+  .chip {
+    width: 46px; height: 52px; border-radius: 10px; padding-top: 7px; text-align: center;
+    font-size: 13px; font-variant-numeric: tabular-nums; background: var(--panel-2); color: var(--muted);
+    border: 1px solid var(--line); position: relative; border-top: 3px solid var(--c);
+    opacity: 0; transform: translateY(6px);
+    transition: opacity 220ms var(--ease-out), transform 220ms var(--ease-out);
+    transition-delay: calc(var(--i) * 30ms);
+  }
+  .chip.nofeat { color: var(--dim); border-style: dashed; border-top-style: dashed; }
+  .chip.is-on { opacity: 1; transform: none; }
+  .dots { display: flex; justify-content: center; gap: 3px; margin-top: 7px; }
+  .dot { width: 6px; height: 6px; border-radius: 50%; border: 1px solid var(--c); }
+  .dot.on { background: var(--c); }
+  .dot.na { border-style: dashed; border-color: #3a4451; }
+  .legend { display: flex; flex-wrap: wrap; gap: 6px 16px; margin-top: 14px; font-size: 13px; color: var(--muted); }
+  .legend .sw { margin-right: 6px; }
+  .legend .dot { display: inline-block; vertical-align: 1px; margin-right: 5px; }
+
+  /* Details */
+  .detail { display: grid; grid-template-columns: minmax(0, 7fr) minmax(0, 5fr); gap: 28px; margin-top: 28px; }
+  @media (max-width: 980px) { .detail { grid-template-columns: 1fr; } }
+  .card h2 { margin: 0 0 4px; font: 400 22px/1.2 var(--serif); }
+  .card .sub { margin: 0 0 16px; color: var(--muted); font-size: 14px; }
+  .bars { display: grid; grid-template-columns: repeat(19, 1fr); gap: 6px; align-items: end; height: 240px; border-bottom: 1px solid var(--line); }
+  .bar-col { height: 100%; display: flex; flex-direction: column; justify-content: flex-end; align-items: center; }
+  .bar {
+    width: 100%; border-radius: 5px 5px 0 0; background: var(--c);
+    transform-origin: bottom; transform: scaleY(0.04);
+    transition: transform 360ms var(--ease-out);
+    transition-delay: calc(var(--i) * 28ms);
+  }
+  .bar.nofeat { background: transparent; border: 1px dashed var(--line); border-bottom: 0; height: 24px; }
+  .bars.is-on .bar { transform: scaleY(1); }
+  .bar-label { font-size: 11px; color: var(--muted); margin-top: 6px; font-variant-numeric: tabular-nums; }
+  .axis { display: flex; justify-content: space-between; font-size: 12px; color: var(--muted); margin-top: 8px; }
+
+  .overlay-fig { margin: 0; }
+  .overlay-fig img { width: 100%; border-radius: 12px; display: block; background: #000; }
+  .overlay-fig figcaption { font-size: 13px; color: var(--muted); margin-top: 10px; }
+
+  /* Validation */
+  .validation { margin-top: 28px; }
+  .validation h2 { margin: 0 0 4px; font: 400 22px/1.2 var(--serif); }
+  .validation .sub { margin: 0 0 18px; color: var(--muted); font-size: 14px; }
+  .val-kpis { display: grid; grid-template-columns: repeat(4, 1fr); gap: 10px; margin-bottom: 18px; }
+  .kpi { background: var(--panel-2); border-radius: 12px; padding: 14px 16px; }
+  .kpi b { display: block; font: 400 30px/1 var(--serif); font-variant-numeric: tabular-nums; }
+  .kpi span { font-size: 13px; color: var(--muted); }
+  .val-table { width: 100%; border-collapse: collapse; font-size: 14px; font-variant-numeric: tabular-nums; }
+  .val-table th, .val-table td { padding: 10px 10px; border-bottom: 1px solid var(--line); text-align: right; }
+  .val-table th:first-child, .val-table td:first-child { text-align: left; }
+  .val-table th { color: var(--muted); font-weight: 500; font-size: 12px; text-transform: uppercase; letter-spacing: .06em; }
+  .val-table .n { color: var(--muted); font-size: 12px; margin-left: 4px; }
+  .val-pending { border: 1px dashed var(--line); border-radius: 12px; padding: 20px; color: var(--muted); font-size: 15px; }
+  .val-pending b { color: var(--text); font-weight: 600; }
+  @media (max-width: 640px) { .val-kpis { grid-template-columns: repeat(2, 1fr); } }
+
+  /* Table */
+  .table-card { margin-top: 28px; padding: 8px 22px 14px; overflow-x: auto; }
+  table { width: 100%; border-collapse: collapse; font-size: 14px; font-variant-numeric: tabular-nums; }
+  th, td { padding: 11px 10px; border-bottom: 1px solid var(--line); text-align: right; white-space: nowrap; }
+  th:first-child, td:first-child, th:nth-child(2), td:nth-child(2) { text-align: left; }
+  th { color: var(--muted); font-weight: 500; font-size: 12px; text-transform: uppercase; letter-spacing: .06em; white-space: normal; line-height: 1.3; }
+  th.m { color: var(--c); min-width: 92px; }
+  td.mp { min-width: 92px; }
+  td.dash { color: var(--dim); }
+  tbody tr { opacity: 0; transform: translateY(6px); transition: opacity 260ms var(--ease-out), transform 260ms var(--ease-out); transition-delay: calc(var(--i) * 35ms); }
+  tbody tr.is-on { opacity: 1; transform: none; }
+  .pill { display: inline-flex; align-items: center; gap: 7px; font-size: 13px; }
+  .pill i { width: 9px; height: 9px; border-radius: 50%; background: var(--c); }
+  td.mp.flag { color: var(--c); font-weight: 600; }
+
+  /* Footer */
+  .caveats { margin: 28px 0 0; padding: 22px 26px; border-radius: 18px; background: #1d1714; border: 1px solid #3a2a22; }
+  .caveats h2 { margin: 0 0 10px; font: 400 20px/1.2 var(--serif); color: #ffd7c4; }
+  .caveats ul { margin: 0; padding-left: 20px; color: #e9cfc2; font-size: 15px; }
+  .caveats li + li { margin-top: 6px; }
+  .foot { padding: 28px 0 48px; color: var(--dim); font-size: 13px; }
+
+  @media (prefers-reduced-motion: reduce) {
+    *, *::before, *::after { transition-duration: 1ms !important; transition-delay: 0ms !important; }
+    .chip, tbody tr, .cmp tbody tr { transform: none; }
+  }
+  @media (max-width: 640px) {
+    main { padding: 0 18px; }
+    .masthead { grid-template-columns: 1fr; }
+    .facts { justify-content: flex-start; }
+    .bars { gap: 3px; }
+  }
+</style>
+</head>
+<body>
+<main>
+  <header class="masthead">
+    <div>
+      <p class="kicker">KineLift · proof of concept · single-view squat</p>
+      <h1>Can a squat be judged from a single camera?</h1>
+      <p class="lede">Pose landmarks from one phone at 35° describe each rep. Score the take with all four frozen models, then compare where they agree and where they split.</p>
+    </div>
+    <div class="facts">
+      <span class="fact"><b>1</b> participant</span>
+      <span class="fact"><b>35°</b> camera angle</span>
+      <span class="fact"><b id="f-reps">19</b> reps</span>
+      <span class="fact"><b>4</b> models</span>
+    </div>
+  </header>
+
+  <section class="stage">
+    <div class="card player">
+      <div class="frame"><video id="video" playsinline controls preload="metadata"></video></div>
+      <div class="takes" id="takes" role="group" aria-label="Choose a take"></div>
+      <p class="hint" id="hint">Scoring the 35° re-shoot.</p>
+    </div>
+
+    <div class="card score">
+      <div class="score-head">
+        <span class="step">Score</span>
+        <span class="model-note">Four frozen models · each at its own threshold</span>
+      </div>
+      <button class="score-btn" id="score-btn">Score this video</button>
+      <ol class="steps" id="steps">
+        <li><b>Score</b> the 35° re-shoot. All four models run on every rep they can score.</li>
+        <li><b>Read</b> each model's probability that a rep's form is incorrect.</li>
+        <li><b>Compare</b> the flags with each other and with the observed faults.</li>
+      </ol>
+
+      <div class="results" id="results" hidden>
+        <table class="cmp" id="cmp">
+          <thead>
+            <tr><th>Model</th><th>Reps scored</th><th>Flagged</th><th>Agrees with observed</th><th>Mean p</th></tr>
+          </thead>
+          <tbody id="cmp-rows"></tbody>
+        </table>
+        <div class="cmp-note" id="cmp-note"></div>
+        <div class="strip" id="strip"></div>
+        <div class="legend" id="legend"></div>
+      </div>
+    </div>
+  </section>
+
+  <section class="detail">
+    <div class="card">
+      <h2>Knee flexion by rep</h2>
+      <p class="sub">Deepest knee bend in each rep, in degrees. Colour is the observed fault.</p>
+      <div class="bars" id="bars"></div>
+      <div class="axis"><span>rep 1</span><span>rep 19</span></div>
+    </div>
+    <div class="card">
+      <h2>Pose overlay</h2>
+      <p class="sub">Landmarks drawn on the pilot take.</p>
+      <figure class="overlay-fig">
+        <img src="media/pose_overlay.png" alt="Pose landmarks drawn on a squat frame" loading="lazy">
+        <figcaption>Pose check from the pilot capture. Used to confirm landmark quality, not to score.</figcaption>
+      </figure>
+    </div>
+  </section>
+
+  <section class="card validation" id="validation">
+    <h2>External validation: web clips</h2>
+    <p class="sub">The same four frozen models, scored on labelled squat clips from public video. Aggregates only. Not the test set, and the counts are small.</p>
+    <div id="val-body"></div>
+  </section>
+
+  <section class="card table-card">
+    <table>
+      <thead>
+        <tr>
+          <th>Rep</th><th>Observed</th><th id="th-models"></th>
+          <th>Features</th><th>Knee flex (°)</th><th>Hip flex (°)</th><th>Torso tilt (°)</th><th>Knee/ankle min</th>
+        </tr>
+      </thead>
+      <tbody id="rows"></tbody>
+    </table>
+  </section>
+
+  <section class="caveats">
+    <h2>Read this before the numbers</h2>
+    <ul id="caveats"></ul>
+  </section>
+  <p class="foot">Built from the team's pilot data. Per-rep probabilities come from the frozen models in model/bundle.pkl, computed by the project's scoring code when the page is built (demo/make_demo.py).</p>
+</main>
+
+<script id="data" type="application/json">__DATA__</script>
+<script>
+(() => {
+  const D = JSON.parse(document.getElementById('data').textContent);
+  const MODELS = D.models;                      // [{id, label, threshold, n_scored, weight}]
+  const IDS = MODELS.map(m => m.id);
+  const $ = (id) => document.getElementById(id);
+  const FAULT_COLOUR = { none: 'var(--correct)', shallow: 'var(--shallow)', inward: 'var(--inward)' };
+  const FAULT_LABEL = { none: 'correct', shallow: 'shallow', inward: 'inward' };
+  const MODEL_COLOUR = Object.fromEntries(IDS.map(id => [id, `var(--m-${id})`]));
+  const fmt = (v, d = 1) => (v === null || v === undefined) ? '—' : Number(v).toFixed(d);
+  const pct = v => (v === null || v === undefined) ? '—' : `${(v * 100).toFixed(0)}%`;
+  const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
+  const byId = Object.fromEntries(MODELS.map(m => [m.id, m]));
+
+  // ---- Takes
+  const video = $('video');
+  const takesEl = $('takes');
+  let currentKey = null;
+  const scoredTake = D.takes.find(t => t.scored);
+
+  function setTake(t) {
+    currentKey = t.key;
+    video.src = t.src;
+    video.load();
+    [...takesEl.children].forEach(b => b.setAttribute('aria-pressed', String(b.dataset.key === t.key)));
+    updateHint();
+  }
+  D.takes.forEach(t => {
+    const b = document.createElement('button');
+    b.className = 'take';
+    b.dataset.key = t.key;
+    b.setAttribute('aria-pressed', 'false');
+    b.innerHTML = `${t.label}${t.scored ? '<span class="tag">scored</span>' : ''}`;
+    b.addEventListener('click', () => setTake(t));
+    takesEl.appendChild(b);
+  });
+
+  // Scoring is available from page load and always covers the 35° re-shoot.
+  const btn = $('score-btn');
+  const hint = $('hint');
+  function updateHint() {
+    hint.textContent = currentKey === scoredTake.key
+      ? 'Scoring the 35° re-shoot.'
+      : 'Scoring applies to the 35° re-shoot. Switch back to score it.';
+  }
+
+  // ---- Table header with one column per model
+  $('th-models').outerHTML = MODELS.map(m =>
+    `<th class="m" style="--c:${MODEL_COLOUR[m.id]}">${m.label}</th>`).join('');
+  $('f-reps').textContent = D.counts.reps;
+
+  // ---- Table rows and knee-flexion chart, built once.
+  const rowsEl = $('rows');
+  const barsEl = $('bars');
+  const maxKnee = 100;
+  D.reps.forEach((r, i) => {
+    const tr = document.createElement('tr');
+    tr.style.setProperty('--i', i);
+    const f = r.table;
+    const cls = r.fault;
+    const modelCells = IDS.map(id =>
+      `<td class="mp dash" data-model="${id}" style="--c:${MODEL_COLOUR[id]}">—</td>`).join('');
+    tr.innerHTML = `
+      <td>${r.rep_index}</td>
+      <td><span class="pill"><i style="--c:${FAULT_COLOUR[cls]}"></i>${FAULT_LABEL[cls]}</span></td>
+      ${modelCells}
+      <td>${r.feature_status === 'ok' ? 'ok' : `<span class="dash">${r.feature_status.replace(/_/g, ' ')}</span>`}</td>
+      <td>${fmt(f.knee_flex_max)}</td>
+      <td>${fmt(f.hip_flex_max)}</td>
+      <td>${fmt(f.torso_tilt_max)}</td>
+      <td>${fmt(f.knee_ankle_ratio_min, 2)}</td>`;
+    rowsEl.appendChild(tr);
+
+    const col = document.createElement('div');
+    col.className = 'bar-col';
+    const ok = f.knee_flex_max !== null;
+    col.innerHTML = ok
+      ? `<div class="bar" style="--c:${FAULT_COLOUR[cls]};--i:${i};height:${(f.knee_flex_max / maxKnee) * 100}%" title="rep ${r.rep_index}: ${fmt(f.knee_flex_max)}°"></div><div class="bar-label">${r.rep_index}</div>`
+      : `<div class="bar nofeat" style="--i:${i}" title="rep ${r.rep_index}: no feature value"></div><div class="bar-label">${r.rep_index}</div>`;
+    barsEl.appendChild(col);
+  });
+  requestAnimationFrame(() => requestAnimationFrame(() => {
+    barsEl.classList.add('is-on');
+    rowsEl.querySelectorAll('tr').forEach(tr => tr.classList.add('is-on'));
+  }));
+  if (reduce) {
+    barsEl.classList.add('is-on');
+    rowsEl.querySelectorAll('tr').forEach(tr => tr.classList.add('is-on'));
+  }
+
+  // ---- Score: the four models' probabilities are computed at build time by the project's code.
+  const results = $('results');
+  const strip = $('strip');
+  const reveal = (sel) => requestAnimationFrame(() => requestAnimationFrame(() => {
+    document.querySelectorAll(sel).forEach(el => el.classList.add('is-on'));
+  }));
+
+  const obsIncorrect = r => r.fault !== 'none';
+  const pFmt = p => p.toFixed(2);
+
+  function renderComparison() {
+    // Per-model summary
+    $('cmp-rows').innerHTML = MODELS.map((m, i) => {
+      const scored = D.reps.filter(r => r.p[m.id] !== null);
+      const flagged = scored.filter(r => r.flag[m.id]).length;
+      const agree = scored.filter(r => r.flag[m.id] === obsIncorrect(r)).length;
+      const meanP = scored.length ? scored.reduce((s, r) => s + r.p[m.id], 0) / scored.length : null;
+      return `<tr class="" style="--i:${i}">
+        <td><span class="sw" style="--c:${MODEL_COLOUR[m.id]}"></span>${m.label}</td>
+        <td>${scored.length}<span class="n"> / ${D.counts.reps}</span></td>
+        <td>${flagged}</td>
+        <td>${scored.length ? `${agree} / ${scored.length}` : '—'}</td>
+        <td>${meanP === null ? '—' : meanP.toFixed(2)}</td>
+      </tr>`;
+    }).join('');
+
+    // Reps where the models do not all give the same flag.
+    const splits = D.reps.map(r => {
+      const votes = IDS.filter(id => r.flag[id] !== null).map(id => ({ id, f: r.flag[id] }));
+      if (votes.length < 2 || votes.every(v => v.f === votes[0].f)) return null;
+      const flaggers = votes.filter(v => v.f).map(v => byId[v.id].label);
+      const clearers = votes.filter(v => !v.f).map(v => byId[v.id].label);
+      const obs = r.fault === 'none' ? 'observed correct' : `observed ${FAULT_LABEL[r.fault]}`;
+      const who = flaggers.length
+        ? `flagged by ${flaggers.join(', ')}; ${clearers.length ? `not by ${clearers.join(', ')}` : ''}`
+        : '';
+      return `<li><b>Rep ${r.rep_index}</b>: ${who.replace(/; $/, '')}. ${obs}.</li>`;
+    }).filter(Boolean);
+
+    // Coverage: which reps each history-based model could score at all.
+    const partial = MODELS.filter(m => m.n_scored < D.counts.reps && m.n_scored > 0);
+    const coverage = partial.map(m => {
+      const reps = D.reps.filter(r => r.p[m.id] !== null).map(r => r.rep_index);
+      return `<li><b>${m.label}</b> scores ${reps.length} reps (${reps[0]}–${reps[reps.length - 1]}): it needs the three reps before each rep to be pose-valid.</li>`;
+    });
+
+    const smoothed = byId.smoothed;
+    const smoothNote = smoothed && smoothed.weight === 1
+      ? `<li><b>Smoothed</b> selected weight 1 on the rep's own probability, so it gives the same numbers as the single-rep model.</li>` : '';
+
+    const agreeAll = D.reps.filter(r => {
+      const v = IDS.filter(id => r.flag[id] !== null).map(id => r.flag[id]);
+      return v.length > 1 && v.every(x => x === v[0]);
+    }).length;
+    const multi = D.reps.filter(r => IDS.filter(id => r.flag[id] !== null).length > 1).length;
+
+    $('cmp-note').innerHTML = `
+      <p>The models agree on <b>${agreeAll} of ${multi}</b> reps that more than one model scores.</p>
+      ${splits.length ? `<p>Where they split:</p><ul>${splits.join('')}</ul>` : '<p>No rep is split between models.</p>'}
+      ${coverage.length || smoothNote ? `<ul>${coverage.join('')}${smoothNote}</ul>` : ''}`;
+  }
+
+  function renderStrip() {
+    strip.innerHTML = '';
+    D.reps.forEach((r, i) => {
+      const c = document.createElement('div');
+      const observed = FAULT_LABEL[r.fault];
+      const scoredAny = IDS.some(id => r.p[id] !== null);
+      c.className = 'chip' + (scoredAny ? '' : ' nofeat');
+      c.style.setProperty('--i', i);
+      c.style.setProperty('--c', FAULT_COLOUR[r.fault]);
+      const dots = IDS.map(id => {
+        const na = r.p[id] === null;
+        const cls = na ? 'dot na' : (r.flag[id] ? 'dot on' : 'dot');
+        return `<span class="${cls}" style="--c:${MODEL_COLOUR[id]}"></span>`;
+      }).join('');
+      c.innerHTML = `${r.rep_index}<div class="dots">${dots}</div>`;
+      c.title = `rep ${r.rep_index}: observed ${observed}\n` + IDS.map(id =>
+        `${byId[id].label}: ${r.p[id] === null ? 'not scored' : pFmt(r.p[id]) + (r.flag[id] ? ' (flag)' : '')}`).join('\n');
+      strip.appendChild(c);
+    });
+    $('legend').innerHTML = [
+      ...IDS.map(id => `<span><i class="sw" style="--c:${MODEL_COLOUR[id]}"></i>${byId[id].label}</span>`),
+      '<span><span class="dot on" style="--c:var(--m-current)"></span>filled dot = flagged</span>',
+      '<span><span class="dot na"></span>dashed = not scored</span>',
+    ].join('');
+  }
+
+  function fillModelCells() {
+    [...rowsEl.children].forEach((tr, i) => {
+      const r = D.reps[i];
+      IDS.forEach(id => {
+        const cell = tr.querySelector(`td[data-model="${id}"]`);
+        const p = r.p[id];
+        if (p === null) { cell.className = 'mp dash'; cell.textContent = '—'; return; }
+        cell.className = 'mp' + (r.flag[id] ? ' flag' : '');
+        cell.textContent = pFmt(p) + (r.flag[id] ? ' · flag' : '');
+      });
+    });
+  }
+
+  btn.addEventListener('click', () => {
+    btn.dataset.ran = '1';
+    btn.disabled = true;
+    btn.classList.add('is-busy');
+    btn.textContent = 'Scoring…';
+    setTimeout(() => {
+      btn.classList.remove('is-busy');
+      btn.disabled = false;
+      btn.textContent = 'Score again';
+      renderComparison();
+      renderStrip();
+      fillModelCells();
+      results.hidden = false;
+      $('steps').hidden = true;
+      reveal('#cmp-rows tr');
+      reveal('.chip');
+      if (reduce) {
+        document.querySelectorAll('#cmp-rows tr, .chip').forEach(el => el.classList.add('is-on'));
+      }
+      hint.textContent = `Scored with ${MODELS.length} frozen models. Hover a chip for each model's probability.`;
+    }, reduce ? 0 : 480);
+  });
+
+  // ---- External validation: aggregates only, or a pending note if none exist yet.
+  const V = D.validation;
+  const vb = $('val-body');
+  if (!V) {
+    vb.innerHTML = '<div class="val-pending"><b>Validation pending.</b> Labels for the web clips have not been provided yet, so nothing has been scored. Results appear here after <code>tools/validate_web.py score</code> runs, then <code>demo/make_demo.py</code> rebuilds this page.</div>';
+  } else {
+    const best = IDS.reduce((a, id) => (V.models[id].balanced_accuracy > V.models[a].balanced_accuracy ? id : a), IDS[0]);
+    vb.innerHTML = `
+      <div class="val-kpis">
+        <div class="kpi"><b>${V.n_clips}</b><span>clips</span></div>
+        <div class="kpi"><b>${V.n_people}</b><span>people</span></div>
+        <div class="kpi"><b>${V.n_reps}</b><span>labelled reps</span></div>
+        <div class="kpi"><b>${pct(V.models[best].balanced_accuracy)}</b><span>best balanced accuracy · ${byId[best].label}</span></div>
+      </div>
+      <table class="val-table">
+        <thead><tr><th>Model</th><th>Balanced accuracy</th><th>Correct reps recalled</th><th>Incorrect reps caught</th></tr></thead>
+        <tbody>
+          ${IDS.map(id => {
+            const m = V.models[id];
+            return `<tr>
+              <td><span class="sw" style="--c:${MODEL_COLOUR[id]}"></span>${byId[id].label}</td>
+              <td>${pct(m.balanced_accuracy)}</td>
+              <td>${pct(m.recall_correct)}<span class="n">n=${m.n_correct}</span></td>
+              <td>${pct(m.recall_incorrect)}<span class="n">n=${m.n_incorrect}</span></td>
+            </tr>`;
+          }).join('')}
+        </tbody>
+      </table>`;
+  }
+
+  // ---- Caveats: derived from the data where possible.
+  const g = D.gate;
+  const uncovered = D.reps.filter(r => r.feature_status !== 'ok').map(r => r.rep_index);
+  const histModels = MODELS.filter(m => m.id !== 'current' && m.n_scored < D.counts.reps);
+  const caveats = [
+    `The pilot gate failed: ${g.valid_targets} of ${g.of} labelled reps had valid history features; the gate needed ${g.required}.`,
+    '35° was chosen by the project lead on 2026-12-10 without a passing gate. Treat these numbers as a demonstration, not a validated result.',
+    histModels.length
+      ? `The three history-based models score only ${histModels[0].n_scored} of ${D.counts.reps} reps, because each needs the three reps before it to be pose-valid. Their results on this take are not a full comparison.`
+      : '',
+    uncovered.length ? `Reps ${uncovered.join(', ')} have no valid features, so no model scores them.` : '',
+    'Observed faults are labels from the video. Model flags are predictions. One participant only.',
+  ].filter(Boolean);
+  $('caveats').innerHTML = caveats.map(c => `<li>${c}</li>`).join('');
+
+  // Start on the scored take.
+  setTake(scoredTake);
+})();
+</script>
+</body>
+</html>

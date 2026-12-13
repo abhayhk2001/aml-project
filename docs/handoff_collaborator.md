@@ -14,7 +14,7 @@ The web-scraped reps and the self-recorded take are public on Zenodo as derived 
 
 ## 1. Website (local demo page)
 
-`demo/` is **gitignored** because it contains participant video. Get it from team storage, not from git.
+`demo/` is committed, including the participant's pilot and trial videos (about 113 MB). The participant consented to publishing them.
 
 | File | What it is |
 |---|---|
@@ -32,7 +32,7 @@ Rebuild it from the codebase root:
 The script reads `data/derived/pilot/features.csv`, `data/derived/pilot/qc.json`, `model/bundle.pkl` and `data/local/pilot/*.norm.mp4`, plus `results/web/summary.json` if present. It computes probabilities with the project's own scoring code. It writes only inside `demo/`.
 
 Rules:
-- Before hosting the page anywhere public, confirm the participant's consent covers **video**, not only derived data.
+- Add no other person's video without that person's consent to public release.
 - The page shows only aggregate web-validation numbers. Keep it that way: no per-clip web predictions and no web video.
 
 ## 2. Web-scraped validation zip
@@ -79,6 +79,6 @@ The full checklist is in `docs/handoff_test_run.md`. In short:
 
 ## Do not
 
-- Do not commit anything under `data/`, `results/` or `demo/`, or the scraped zip.
+- Do not commit anything under `data/`, or `results/`, or the scraped zip.
 - Do not edit `src/`, `requirements.txt` or `docs/capture_protocol.md` between freezing and evaluating, because `evaluate` checks their hashes.
 - Do not change the bottom (q) definition or the visibility rules. This is a project-lead decision from 2026-12-10.
