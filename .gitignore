@@ -3,6 +3,9 @@ data/
 results/
 planning/
 backup/
+.claude/
+.gemini/
+.vscode/
 
 
 # Environment and caches
@@ -11,3 +14,6 @@ __pycache__/
 *.py[cod]
 
 .DS_Store
+
+# Third-party web clips: never commit or redistribute.
+kinesquat_web_validation.zip
