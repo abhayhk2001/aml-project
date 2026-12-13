@@ -9,6 +9,7 @@ Status: **angle locked at 35° by project-lead decision on 2026-12-10, without a
 | 1 | 45° | fail | at most 5 of 16 (pose only, before labels) | 15 of 19 reps pose-valid. Reps 2, 5: far knee/ankle visibility < 0.5 for 9–12 consecutive frames at the bottom (`long_invalid_run`). Reps 10, 12: `no_two_phases`; rep 19 bottom picked at a standing frame. |
 | 2 | 35° | fail | at most 9 of 16 (pose only, before labels) | 15 of 19 reps pose-valid. Reps 2, 4, 7 (instructed inward): far leg occluded (`low_valid_fraction` / `long_invalid_run`). Rep 3 (shallow): `no_two_phases`. |
 | 3 | 55° | fail | 0 of 16 | Far leg occluded through most reps; 1 of 19 reps pose-valid. |
+| 4 | 35° (re-shoot, `data/trial/trial.MOV`, normalized to `data/local/pilot/trial_35.norm.mp4`, FFmpeg 9.1) | fail | 6 of 16 with observed labels; categories present (reps 4–19: correct 8, shallow 4, inward 4) | 19 of 19 reps pose-valid. Reps 2, 6, 10: `no_two_phases`, which removes history for reps 5–13. Labels: as instructed (arm A, first fault shallow), confirmed by the project team from the video. |
 
 All three takes were recorded on 2026-12-10 by one volunteer (`data/pilot/35.MOV`, `45.MOV`, `55.MOV`), 19 reps each, arm A with first fault shallow. Gate ceilings were computed from pose validity alone; observed labels were not annotated because no angle could reach 14 of 16.
 
