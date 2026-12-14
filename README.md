@@ -22,6 +22,9 @@ are listed by source URL and time window.
 > pose landmarks and per-rep features from web and self-recorded video* (1.0.0)
 > [Data set]. Zenodo. https://doi.org/10.5281/zenodo.25166739
 
+How the web clips were found, downloaded, labeled and used is documented in the
+[web validation data card](docs/data_card_web_validation.md).
+
 ## Setup
 
 Requires Python 3.12. The pinned environment was resolved on macOS ARM64.
