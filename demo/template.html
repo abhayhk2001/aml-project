@@ -183,6 +183,8 @@
   .caveats ul { margin: 0; padding-left: 20px; color: #e9cfc2; font-size: 15px; }
   .caveats li + li { margin-top: 6px; }
   .foot { padding: 28px 0 48px; color: var(--dim); font-size: 13px; }
+  .validation .sub a, .foot a { color: inherit; text-decoration: underline; text-underline-offset: 2px; }
+  .validation .sub a:hover, .foot a:hover { color: var(--text); }
 
   @media (prefers-reduced-motion: reduce) {
     *, *::before, *::after { transition-duration: 1ms !important; transition-delay: 0ms !important; }
@@ -277,7 +279,7 @@
 
   <section class="card validation block">
     <h2>External validation: web clips</h2>
-    <p class="sub">The same frozen models on labelled squat clips from public video. Not the test set.</p>
+    <p class="sub">The same frozen models on labelled squat clips from public video. Not the test set. The labelled reps and normalized landmarks are published on <a href="https://doi.org/10.5281/zenodo.25166739" target="_blank" rel="noopener">Zenodo (DOI 10.5281/zenodo.25166739)</a>.</p>
     <div id="val-body"></div>
   </section>
 
@@ -290,7 +292,7 @@
       <li>The first three reps of each take have no history, so only the single-rep model scores them.</li>
     </ul>
   </section>
-  <p class="foot">Probabilities and flags are read from the final evaluation output (results/final), built by demo/make_demo.py. The page does not re-score anything.</p>
+  <p class="foot">Probabilities and flags are read from the final evaluation output (results/final), built by demo/make_demo.py. The page does not re-score anything. Dataset: <a href="https://zenodo.org/records/25166739" target="_blank" rel="noopener">KineSquat squat reps on Zenodo</a> (CC BY 4.0).</p>
 </main>
 
 <script id="data" type="application/json">__DATA__</script>
