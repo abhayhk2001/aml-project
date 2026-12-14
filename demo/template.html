@@ -30,11 +30,11 @@
   main { max-width: 1320px; margin: 0 auto; padding: 0 40px; }
 
   /* Masthead */
-  .masthead { padding: 44px 0 28px; display: grid; grid-template-columns: 1fr auto; gap: 24px; align-items: end; }
+  .masthead { padding: 44px 0 28px; display: flex; flex-direction: column; gap: 18px; }
   .kicker { margin: 0 0 14px; font-size: 13px; letter-spacing: .12em; text-transform: uppercase; color: var(--muted); }
-  h1 { margin: 0; font: 400 clamp(34px, 3.4vw, 50px)/1.08 var(--serif); letter-spacing: -.01em; max-width: 18ch; }
+  h1 { margin: 0; font: 400 clamp(34px, 3.4vw, 50px)/1.08 var(--serif); letter-spacing: -.01em; }
   .lede { margin: 14px 0 0; color: var(--muted); max-width: 60ch; font-size: 17px; }
-  .facts { display: flex; gap: 8px; flex-wrap: wrap; justify-content: flex-end; }
+  .facts { display: flex; gap: 8px; flex-wrap: wrap; }
   .fact { border: 1px solid var(--line); border-radius: 999px; padding: 6px 12px; font-size: 13px; color: var(--muted); white-space: nowrap; }
   .fact b { color: var(--text); font-weight: 600; }
 
@@ -190,7 +190,6 @@
   }
   @media (max-width: 640px) {
     main { padding: 0 18px; }
-    .masthead { grid-template-columns: 1fr; }
     .facts { justify-content: flex-start; }
     .bars { gap: 3px; }
   }
@@ -198,7 +197,6 @@
   /* Final test */
   .block { margin-top: 28px; overflow-x: auto; }
   .block h3 { margin: 24px 0 8px; font: 600 14px/1.3 var(--sans); color: var(--muted); }
-  .verdict { font: 400 30px/1.1 var(--serif); margin: 0 0 8px; text-transform: capitalize; }
   .criteria { list-style: none; margin: 8px 0 0; padding: 0; font-size: 14px; color: var(--muted); }
   .criteria li { padding: 6px 0; border-bottom: 1px solid var(--line); }
   .criteria b { display: inline-block; width: 68px; color: var(--correct); font-weight: 600; }
@@ -254,7 +252,6 @@
   <section class="card validation block">
     <h2>Final test result</h2>
     <p class="sub">Balanced accuracy per person, on the reps every model could score (the first three of each take are warm-up).</p>
-    <p class="verdict" id="verdict"></p>
     <p class="sub" id="verdict-note"></p>
     <table class="val-table"><thead id="ba-head"></thead><tbody id="ba-rows"></tbody></table>
     <h3>Pooled over all participants</h3>
@@ -381,7 +378,6 @@
     MODELS.map(m => `<th class="m" style="--c:${colour(m.id)}">${m.label}</th>`).join('') +
     '<th>Compared</th><th>Knee flex (°)</th><th>Hip flex (°)</th><th>Torso tilt (°)</th><th>Knee/ankle min</th>';
 
-  $('verdict').textContent = D.decision;
   const gain = D.paired.mean_difference_pp;
   $('verdict-note').textContent = `3-rep history minus single rep: ${gain >= 0 ? '+' : ''}${gain.toFixed(2)} percentage points on average (two-sided p = ${D.paired.p_two_sided}).`;
   $('ba-head').innerHTML = `<tr><th>Participant</th>${modelHeads}</tr>`;
