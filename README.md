@@ -1,7 +1,8 @@
 # KineSquat
 
 Does repetition history improve squat form assessment? KineSquat is a command-line
-proof of concept that scores manually segmented, single-view bodyweight squats.
+proof of concept that scores bodyweight squat reps from a single camera view
+using supplied rep boundaries.
 It compares a model that uses the current rep alone with one that also uses the
 person's three previous reps. Models are trained on the public REHAB26-ViewAngles
 dataset and evaluated once on our own consented recordings.
@@ -149,13 +150,14 @@ person's specific permission.
 
 ## Commands
 
-Run the setup commands first, then the rest as their inputs become available:
+Run the setup commands first, then the rest as their inputs become available.
+The [capture protocol](docs/capture_protocol.md) documents the 35° camera angle,
+labeling criteria, and required manifests for the final evaluation.
 
 ```sh
 python -m unittest discover -s tests
 python -m src features --split pilot
-# Use the pilot-approved angle (35, 45 or 55) and pose source.
-python -m src check-public --view 45 --pose-source released
+python -m src check-public --view 35 --pose-source released
 python -m src features --split public
 python -m src features --split final
 python -m src features --split final --lock-capture
@@ -172,8 +174,6 @@ python -m src evaluate
 | `evaluate` | Scores the locked test set once and writes `results/final/` |
 
 Each command exits nonzero on failure and names the failing path or rep key.
-Commands whose module is not yet implemented exit nonzero and name the missing
-module.
 
 ## Tests
 
