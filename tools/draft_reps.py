@@ -159,8 +159,7 @@ def merge() -> int:
         if value == "1" and not fault:
             fault = "none"
         n_labeled += value in ("0", "1")
-        # Keep the drafted rep_index: a dropped rep leaves a gap, and a gap breaks history
-        # (it is never bridged, as in the spec).
+        # Keep the drafted rep_index so a dropped rep leaves a gap that breaks history.
         out.append({"clip_id": d["clip_id"], "rep_index": int(d["rep_index"]),
                     "start_frame": d["start_frame"], "end_frame": d["end_frame"],
                     "observed_label": value if value in ("0", "1") else "",

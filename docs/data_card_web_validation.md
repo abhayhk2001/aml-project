@@ -1,15 +1,24 @@
 # Data card: KineSquat web-scraped squat validation set
 
-Labeled bodyweight squat reps cut from public YouTube videos. We used them as an external check on the frozen KineSquat models. They are not the test set and were never used for training or tuning.
+We used public YouTube clips to check how the frozen KineSquat models handled unfamiliar people and camera views. We kept this check separate from the [final evaluation](capture_protocol.md) and never used the clips for training or tuning.
 
-| | |
+| Stage | Count |
+|---|---:|
+| Videos screened | 41 |
+| Windows selected from 17 videos | 19 |
+| Clips contributing labeled reps after review | 16 |
+| Reps drafted across all windows | 100 |
+| Labeled reps retained | 92 |
+| Reps scored by the single-rep model | 91 |
+| Reps scored by each history model | 43 |
+
+One retained shallow rep (`s01` rep 5) failed the pose quality check (see §6). History models also needed three consecutive usable prior reps in the same clip (see §7).
+
+| Dataset | Details |
 |---|---|
-| Authors | Abhay Harish Kashyap, Adithya Shashikumar Gurikar (UIUC, CS 441, Fall 2026) |
 | Collected | 13 December 2026 (downloads) |
-| Source | 17 public YouTube videos, selected from 41 screened |
 | Final size | 92 labeled reps, 16 clips, 14 people, about 6.2 minutes of 30 fps video |
 | Labels | 59 correct, 33 incorrect (29 shallow, 2 inward, 2 both) |
-| Usable for scoring | 91 of 92 reps pass the pose quality checks |
 | Published form | Derived data only (landmarks, features, labels, source URLs) on Zenodo, DOI [10.5281/zenodo.25166739](https://doi.org/10.5281/zenodo.25166739), CC BY 4.0 |
 | Not published | Video. Clips stay local and are excluded by `.gitignore` |
 | Code | `tools/validate_web.py` (fetch, score), `tools/draft_reps.py` (draft, merge) |
@@ -66,7 +75,7 @@ All 17 videos carry the standard YouTube licence. Two of the screened videos we 
 `python tools/validate_web.py fetch` reads `sources.csv` and writes one normalized clip per row.
 
 1. **Download.** Each source video is downloaded once with `yt-dlp -f "bv*[ext=mp4]/bv*/b" --remux-video mp4` into `data/local/web/raw/<video_id>.mp4`. Windows that share a video (the three PostureFlow windows) reuse the same download. yt-dlp also writes `<video_id>.info.json`, which records the upload date, resolution, frame rate and licence.
-2. **Cut and normalize.** ffmpeg cuts `[start_s, end_s]` and re-encodes to one upright H.264 stream (`yuv420p`) at a constant 30 fps with no audio. This is the same normalization as our own recordings (`docs/capture_protocol.md`). The output goes to `data/local/web/clips/<clip_id>.mp4`, and all frame indices refer to this 30 fps clip.
+2. **Cut and normalize.** ffmpeg cuts `[start_s, end_s]` and re-encodes to one upright H.264 stream (`yuv420p`) at a constant 30 fps with no audio. This is the same normalization as our [own recordings](capture_protocol.md#video-and-pose-processing). The output goes to `data/local/web/clips/<clip_id>.mp4`, and all frame indices refer to this 30 fps clip.
 3. **Skip existing.** A clip that already exists is not downloaded or cut again.
 
 Source properties (from the yt-dlp metadata of the 17 videos used):
@@ -136,7 +145,9 @@ Results with `model/bundle.pkl` (pooled over reps, not averaged per person):
 | history_only | 43 | 0.594 | 0.188 | 1.000 |
 | smoothed | 43 | 0.575 | 0.969 | 0.182 |
 
-The single-rep model passes nearly every correct rep but catches only 7 of 32 faults. 22 of the 25 misses are shallow reps. The 43 reps the history models could score contain no inward faults. The results show a large domain shift and say little about the research question, because the history subset is small and almost all shallow. Following the project rule, the demo page shows only these aggregate numbers, with no per-clip web predictions.
+The single-rep model scored 59 correct reps and 32 faults. It caught 7 faults and missed 25, including 22 shallow squats.
+
+The history subset contained 32 correct reps and 11 shallow squats. The `history` model caught none of those 11 faults. No inward faults qualified, including reps with both faults. Because the models scored different subsets, these results cannot tell us whether adding history improves performance. The demo reports only aggregate web results.
 
 ## 8. Licensing, consent and redistribution
 
@@ -169,6 +180,6 @@ The single-rep model passes nearly every correct rep but catches only 7 of 32 fa
 | `data/local/web/reps.csv` | no | Final 92 labeled reps |
 | `results/web/` | no | Predictions and summary |
 
-Maintainers: the authors. This card describes version 1.0.0 of the Zenodo record. Any change to labels or clips requires a new Zenodo version and an update here.
+This card describes version 1.0.0 of the Zenodo record. Any change to labels or clips requires a new Zenodo version and an update here.
 
 **Citation:** Kashyap, A. H., & Gurikar, A. S. (2026). *KineSquat squat reps: body-normalized pose landmarks and per-rep features from web and self-recorded video* (1.0.0) [Data set]. Zenodo. https://doi.org/10.5281/zenodo.25166739

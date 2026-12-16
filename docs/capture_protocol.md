@@ -1,8 +1,11 @@
 # KineSquat capture protocol
 
-The held-out evaluation used single-phone recordings of four participants
-performing bodyweight squats at a fixed 35° view. The REHAB26-ViewAngles audit
+The pilot helped us choose a camera angle. Only the four final sessions
+counted toward the held-out evaluation. Each participant performed bodyweight
+squats in front of a single phone at a fixed 35° view. The REHAB26-ViewAngles audit
 used the same target angle when selecting public camera streams.
+The [web validation set](data_card_web_validation.md) provided a separate
+check on footage from other camera angles.
 
 ## Camera angle and pilot
 
@@ -45,6 +48,18 @@ Three participants started with an inward-knee fault and one started with a
 shallow fault. The cohort was reduced from eight planned participants plus two
 reserves to four before scoring. The decision rule requires at least six paired
 participants for a conclusive outcome, so the final comparison was inconclusive.
+
+### Which reps counted?
+
+All four models could score **56 of the 76 recorded reps** (4 × 19).
+The comparison excluded 20 reps for three reasons.
+
+- **12 warm-ups.** Reps 1–3 of each session had fewer than three prior reps.
+- **2 unavailable target poses.** P01 and P04 each lacked usable pose
+  features for rep 12.
+- **6 incomplete histories.** For both participants, reps 13–15 had usable
+  poses, but each three-rep history included rep 12. The single-rep model
+  could still score them. The comparison resumed at rep 16.
 
 ## Rep boundaries and labeling
 
