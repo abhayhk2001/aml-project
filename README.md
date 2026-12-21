@@ -64,6 +64,13 @@ a recorded independent second review.
    movement. **Smoothed** tests whether simply blending the current single-rep
    probability with the previous three probabilities achieves the same gain.
 
+## Experimental model
+
+The [single-camera MotionBERT-Lite experiment](docs/motion_probe.md)
+trains separate shallow and inward-knee classifiers and tests whether similarity
+to the previous three movements helps. TabPFN is the backup option. The results
+above describe the original frozen models.
+
 All commands start in the project root unless a block changes directories.
 
 ## Published data
