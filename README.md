@@ -41,7 +41,8 @@ a recorded independent second review.
   different subsets.
 - **Run** — The [offline tests](#tests) need only the [Python setup](#setup).
   With the [public training data](#public-data-rehab26-viewangles), run
-  `check-public`, `features --split public` and `train`. Pilot and final feature
+  `check-public --view 35 --pose-source released`, `features --split public` and
+  `train`. Pilot and final feature
   extraction require private files. The [bundled model](model/bundle.pkl) alone
   cannot reproduce the final evaluation, which requires the frozen run artifacts
   and locked private inputs.
