@@ -1,102 +1,128 @@
 # KineSquat capture protocol
 
-Status: **angle locked at 35° by project-lead decision on 2026-12-10, without a passing pilot gate** (see Gate deviation below). Fields still marked `PENDING` are filled in by the capture lead at the first final session. The locked angle here must equal the `--view` passed to `check-public` and recorded in `data/local/final/sessions.csv`.
+The pilot helped us choose a camera angle. Only the four final sessions
+counted toward the held-out evaluation. Each participant performed bodyweight
+squats in front of a single phone at a fixed 35° view. The REHAB26-ViewAngles audit
+used the same target angle when selecting public camera streams.
+The [web validation set](data_card_web_validation.md) provided a separate
+check on footage from other camera angles.
 
-## Pilot angle decisions
+## Camera angle and pilot
 
-| Attempt | Angle | Result (pass/fail) | Gate counts (valid targets of 16, categories present) | Notes |
-| --- | --- | --- | --- | --- |
-| 1 | 45° | fail | at most 5 of 16 (pose only, before labels) | 15 of 19 reps pose-valid. Reps 2, 5: far knee/ankle visibility < 0.5 for 9–12 consecutive frames at the bottom (`long_invalid_run`). Reps 10, 12: `no_two_phases`; rep 19 bottom picked at a standing frame. |
-| 2 | 35° | fail | at most 9 of 16 (pose only, before labels) | 15 of 19 reps pose-valid. Reps 2, 4, 7 (instructed inward): far leg occluded (`low_valid_fraction` / `long_invalid_run`). Rep 3 (shallow): `no_two_phases`. |
-| 3 | 55° | fail | 0 of 16 | Far leg occluded through most reps; 1 of 19 reps pose-valid. |
-| 4 | 35° (re-shoot, `data/trial/trial.MOV`, normalized to `data/local/pilot/trial_35.norm.mp4`, FFmpeg 9.1) | fail | 6 of 16 with observed labels; categories present (reps 4–19: correct 8, shallow 4, inward 4) | 19 of 19 reps pose-valid. Reps 2, 6, 10: `no_two_phases`, which removes history for reps 5–13. Labels: as instructed (arm A, first fault shallow), confirmed by the project team from the video. |
+The pilot acceptance rule required at least 14 of reps 4–19 to have an observed
+label, usable pose features, and three consecutive preceding reps with usable
+features. The pilot also needed at least one usable example each of correct form,
+a shallow squat, and inward knee movement.
 
-All three takes were recorded on 2026-12-10 by one volunteer (`data/pilot/35.MOV`, `45.MOV`, `55.MOV`), 19 reps each, arm A with first fault shallow. Gate ceilings were computed from pose validity alone; observed labels were not annotated because no angle could reach 14 of 16.
+| Take | View | Eligible targets out of 16 | Main limitation |
+| --- | --- | --- | --- |
+| Initial | 45° | At most 5 | The far knee and ankle lost visibility near the bottom, and some reps lacked a usable descent or ascent. |
+| Initial | 35° | At most 9 | The far leg was occluded on some inward-knee reps. |
+| Initial | 55° | 0 | The far leg was occluded through most of the take. |
+| Labeled retake | 35° | 6 | Three reps lacked a usable descent or ascent, interrupting later history windows. All three label categories were present. |
 
-**Failure causes.** (1) At the bottom of inward reps the far knee and ankle are occluded, so visibility drops below 0.5. (2) On shallow reps with a strong forward lean, the 2D torso length shrinks roughly as fast as the hip drops, so `q = (ankle.y - hip.y) / torso` barely changes and the bottom is not found.
+One volunteer recorded the three initial takes with the same 19-rep instruction
+sequence. Their counts are upper bounds based on pose and history availability
+before labeling. In shallow reps with a pronounced forward lean, the projected
+torso length sometimes shrank along with hip height, flattening the normalized
+height signal used to find the bottom.
 
-**Gate deviation.** The project lead locked 35° (best of the three) without re-piloting, under deadline pressure. The feature definitions are unchanged. Mitigations for final capture: participants keep the torso upright, and the camera is framed so that both knees and ankles stay visible throughout, including on inward reps. The first final session is run through `features --split final` and checked for pose validity before any further participant is recorded; if it shows the same failures, framing is corrected before continuing.
+The team selected 35° on December 10, 2026, after the initial takes. The pilot
+and the labeled retake both fell short of the acceptance threshold. For the
+final sessions, the protocol called for an upright torso and framing that kept
+both knees and ankles visible. The pilot volunteer also recorded a final
+session. Pilot recordings informed camera setup. Model and threshold selection
+used the public training data.
 
-**Cohort deviation (2026-12-13).** The final test set is four participants, not the planned eight plus two reserves. This was decided before any final scoring. The decision rule is unchanged: it needs at least six paired people for any other outcome, so the result will be inconclusive and the per-person numbers are descriptive only.
+## Final capture
 
-Only the first passing angle is locked. One framing correction and repeat at a failed angle is allowed while the volunteer is comfortable. If no angle passes, final capture pauses for a scope decision.
+The setup used one level, tripod-mounted phone with the participant's whole body
+in frame. The protocol required written consent before recording and allowed
+participants to use a comfortable depth and stop at any time. The capture notes
+leave camera height and distance unspecified. The protocol called for checking
+the first session with `python -m src features --split final` before recording
+the remaining participants.
 
-**Locked angle:** 35° (project-lead decision, 2026-12-10; pilot gate not passed, see above)
+Each participant recorded 19 reps using a fixed instruction sequence (arm A).
+Three participants started with an inward-knee fault and one started with a
+shallow fault. The cohort was reduced from eight planned participants plus two
+reserves to four before scoring. The decision rule requires at least six paired
+participants for a conclusive outcome, so the final comparison was inconclusive.
 
-**Pilot volunteer in the final set.** The pilot volunteer also records a final session (project-lead decision, 2026-12-10). The pilot takes were not annotated or used to tune any model or threshold, but the camera set-up was chosen from them. Pilot volunteer's final participant ID: PENDING. Disclose this as a limitation in the report.
+### Which reps counted?
 
-## Set-up
+All four models could score **56 of the 76 recorded reps** (4 × 19).
+The comparison excluded 20 reps for three reasons.
 
-- Camera: one phone, fixed on a tripod, level.
-- Height and distance: PENDING (record the values used in the passing pilot take).
-- Framing marks: PENDING (tape marks for feet and camera position).
-- Frame rate: 30 fps, upright, whole body visible from head to feet throughout the rep.
-- Participant: bodyweight squats only, comfortable depth, may stop at any time.
-- Written consent is recorded under `data/local/admin/` before any recording.
+- **12 warm-ups.** Reps 1–3 of each session had fewer than three prior reps.
+- **2 unavailable target poses.** P01 and P04 each lacked usable pose
+  features for rep 12.
+- **6 incomplete histories.** For both participants, reps 13–15 had usable
+  poses, but each three-rep history included rep 12. The single-rep model
+  could still score them. The comparison resumed at rep 16.
 
-## Pose settings
+## Rep boundaries and labeling
 
-MediaPipe 0.10.20 legacy `Pose` with `model_complexity=1`, `static_image_mode=False`, `smooth_landmarks=False`, `enable_segmentation=False`, `min_detection_confidence=0.5`, `min_tracking_confidence=0.5`. A fresh tracker per video. No smoothing after pose. The same settings are used for the public re-extraction route.
+A rep spans the first frame of intentional descent through the last frame of
+return to standing, inclusive. Rest frames stay outside the rep. For the final
+recordings, the team drafted rep boundaries from the knee-flexion signal.
 
-## Final rubric wording
+- **Shallow.** At the bottom of the rep, the hip crease clearly stays above
+  knee level.
+- **Inward.** During the rep, either knee clearly travels inside the line from
+  hip to foot.
+- **Correct (`1`).** Both faults are assessable and absent. The observed fault
+  is `none`.
+- **Incorrect (`0`).** Record `shallow` or `inward` when one fault is present
+  and the other is absent, `both` when both are present, or `undetermined`
+  when one fault is present and the other cannot be assessed.
+- **Ambiguous.** No fault is clear and at least one criterion cannot be
+  assessed. Leave the observed fields blank.
 
-Fix the wording after the pilot. Current draft, to be replaced only by a recorded clarity edit that keeps the same two faults:
+The original plan called for labeling before model scoring, with reviewers
+blind to the instructions. A second reviewer would independently label four
+reps per participant, sampled with seed 441. A team member who participated and
+knew the instructions reviewed the recordings and reported that every rep
+matched its instruction. The observed labels were entered from that review.
+Face-blurred still frames were sent to an AI service for a separate depth-only
+check. The labels had no independent human second review.
 
-- **Shallow:** at the lowest point of the rep, the hip crease clearly stays above knee level.
-- **Inward:** during the rep, either knee clearly moves inside the line from hip to foot.
-- A rep is **correct** (observed 1) only when both faults are assessable and absent.
-- A rep with one fault clearly present is incorrect (observed 0).
-- If one fault is established and the other cannot be judged: `undetermined`.
-- If both are present: `both`. If neither is established and a criterion is unassessable: `ambiguous` (blank observed fields).
-- Rep bounds: first frame of intentional descent to last frame of return to standing, inclusive. Rest frames stay outside.
+## Video and pose processing
 
-Label examples (for the labeler's training, with permission before any example leaves the team): PENDING.
-
-## Labeling procedure
-
-- Primary labeler who did not see the script, if available. Label before any model prediction.
-- Clips are presented in a seeded shuffle with opaque filenames and no audio, instruction, session position or predictions.
-- A second labeler independently scores four bounded final reps per participant, sampled from sorted opaque IDs with seed 441. Report the count reviewed, agreement and disagreements. Re-review disagreements blind. If no independent labeler is available, state that limitation.
-
-**Labeling deviation (2026-12-13).** Labels were not blind. One team member, who was also a participant and knew the script, watched the videos and reported that every rep matched its instruction; observed labels were entered from that report. No independent second labeler reviewed them. Rep bounds were drafted automatically from the knee-flexion angle, not segmented by hand.
-
-**Labeling deviation (2026-12-13).** Labels were not blind. A team member who was also a participant and knew the script reported that every rep matched its instruction, and observed labels follow that report. An AI assistant made a separate depth-only check from face-blurred still frames, which were sent to the AI service; it did not judge inward knee movement. No independent human second labeler reviewed the reps. Rep bounds were drafted automatically from the knee-flexion angle, not segmented by hand. All four sessions used arm A; first fault was inward for three and shallow for one.
-
-## Video normalization
-
-Local video must be one upright stream at constant 30 fps. `features` rejects anything else and prints the normalization command:
+The team used FFmpeg 9.1 to normalize recordings to one upright, silent stream
+at a constant 30 fps before annotation. The manifest frame indices refer to the
+normalized videos.
 
 ```sh
-ffmpeg -i <input> -map 0:v:0 -vf fps=30 -c:v libx264 -pix_fmt yuv420p -an <output>
+ffmpeg -i input.mov -map 0:v:0 -vf fps=30 -c:v libx264 -pix_fmt yuv420p -an output.mp4
 ```
 
-Normalization is applied before annotation, so `reps.csv` frame indices refer to the normalized file. Record here any normalized file and the FFmpeg version: pilot takes normalized with FFmpeg 9.1 to `data/local/pilot/pilot_{35,45,55}.norm.mp4` (iPhone source: rotation -90, variable frame rate, audio).
+Local pose extraction and optional public re-extraction use MediaPipe 0.10.20
+legacy Pose with a fresh tracker per video. Settings are `model_complexity=1`,
+`static_image_mode=False`, `smooth_landmarks=False`,
+`enable_segmentation=False`, and detection and tracking confidence thresholds
+of `0.5`. Landmarks receive no post-extraction smoothing.
 
-Final takes (2026-12-13): four videos normalized with FFmpeg 9.1 to `data/local/final/*.norm.mp4`.
+`python -m src check-public --view 35 --pose-source released` writes overlays
+to `data/derived/public/`. The 35° audit produced 15 overlays across five
+people. The team spot-checked two streams for alignment at the hips, knees, and
+ankles.
 
-## Public overlay check
+## Local manifests
 
-`check-public --pose-source released` writes one overlay per selected stream to `data/derived/public/overlay_<stream>.png`. Check that the landmarks sit on the hips, knees and ankles in each one, and record the result here: 2026-12-10, `--view 35 --pose-source released`: 15 overlays (cam1, cam2 and cam3 for each of 5 people). Spot-checked Vasil cam3 and Terka cam1; landmarks sit on hips, knees and ankles. An earlier 45° run (10 overlays) also passed.
+The pipeline reads `sessions.csv` and `reps.csv` under
+`data/local/<split>/`. These manifests and the underlying recordings are
+kept in team storage.
 
-## Manifest column reference
-
-`data/local/<split>/sessions.csv`
-
-| Column | Meaning |
-| --- | --- |
-| `person_id`, `recording_id` | Key. Stable project-wide participant ID. |
-| `video_file` | Relative path inside the split directory. |
-| `fps` | Must be 30. |
-| `view_deg` | Locked angle (final must match the public audit). |
-| `sequence_arm` | `A` or `B` (B swaps 0 and 1 in the instructed sequence). |
-| `first_fault` | `shallow` or `inward`, the first instructed fault on an instructed 0. |
-
-`data/local/<split>/reps.csv`
-
-| Column | Meaning |
-| --- | --- |
-| `rep_index` | 1–19, all present per session. |
-| `start_frame`, `end_frame` | 0-based inclusive; blank for `missing`. |
-| `instructed_label`, `instructed_fault` | From the arm schedule; faults alternate from `first_fault`. |
-| `observed_label`, `observed_fault` | From video; blank for `ambiguous` and `missing`. |
-| `annotation_status` | `ok`, `ambiguous` or `missing`. |
+| Manifest | Field | Meaning |
+| --- | --- | --- |
+| Both | `person_id`, `recording_id` | Together identify a recording. |
+| Sessions | `video_file` | Path to the normalized video, relative to the split directory. |
+| Sessions | `fps`, `view_deg` | Frame rate must be 30. The final view must match the public audit. |
+| Sessions | `sequence_arm` | Instruction sequence `A` or `B`. Arm B flips each correct/incorrect instruction in arm A. |
+| Sessions | `first_fault` | `shallow` or `inward` for the first instructed fault. |
+| Reps | `rep_index` | One row per rep from 1 through 19, including missing reps. |
+| Reps | `start_frame`, `end_frame` | Zero-based, inclusive frame indices. Leave both blank for missing reps. |
+| Reps | `instructed_label`, `instructed_fault` | Scheduled label and fault. Fault types alternate across instructed incorrect reps. |
+| Reps | `observed_label`, `observed_fault` | Label and fault from video review. Leave both blank for ambiguous or missing reps. |
+| Reps | `annotation_status` | `ok`, `ambiguous`, or `missing`. |

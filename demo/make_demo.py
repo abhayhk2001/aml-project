@@ -8,7 +8,7 @@ Reads only:
 
 Writes demo/index.html and copies the test videos into demo/media/ (no re-encoding).
 Nothing is re-scored: probabilities and predictions are the ones the evaluation wrote.
-Each participant is labelled with the video's file name.
+Participants appear only by ID. Copied videos are named by ID, e.g. media/P01.norm.mp4.
 
 Run from the project root:  python demo/make_demo.py
 """
@@ -91,7 +91,8 @@ def main() -> None:
         pid, video = s["person_id"], RECORDINGS / s["video_file"]
         if sha256(video) != summary["input_sha256"][f"data/local/final/{s['video_file']}"]:
             fail(f"{video} is not the recording that was evaluated")
-        shutil.copyfile(video, MEDIA / video.name)
+        media_name = pid + "".join(video.suffixes)
+        shutil.copyfile(video, MEDIA / media_name)
         fps = float(s["fps"])
 
         reps = []
@@ -110,7 +111,7 @@ def main() -> None:
                 "f": {c: number(features[key][c]) for c in FEATURE_COLUMNS},
             })
         people.append({
-            "id": pid, "name": video.name.split(".")[0], "src": f"media/{video.name}",
+            "id": pid, "src": f"media/{media_name}",
             "reps": reps,
             "ba": {m: number(metric("balanced_accuracy", m, person=pid)["value"]) for m, _ in MODELS},
         })

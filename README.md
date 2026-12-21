@@ -1,12 +1,70 @@
 # KineSquat
 
-Does repetition history improve squat form assessment? KineSquat is a command-line
-proof of concept that scores manually segmented, single-view bodyweight squats.
-It compares a model that uses the current rep alone with one that also uses the
-person's three previous reps. Models are trained on the public REHAB26-ViewAngles
-dataset and evaluated once on our own consented recordings.
+**Does seeing the last three squats help a model judge the next one?** The result
+was **inconclusive**. Adding history let four more good reps pass but caught four
+fewer shallow squats.
 
-All commands run from this directory (the project root).
+Four participants performed 19 squats each in front of one phone at 35°.
+All four frozen models could score **56 of 76 reps**. On those reps, the paired
+difference in mean balanced accuracy was **+0.20 percentage points** (two-sided
+p = 1.00).
+
+| Metric | Single rep | Three-rep history |
+| --- | ---: | ---: |
+| Mean balanced accuracy | 84.82% | 85.02% |
+| Good reps passed | 21/26 | 25/26 |
+| Shallow reps caught | 10/14 | 6/14 |
+| Inward-knee reps caught | 16/16 | 16/16 |
+
+Balanced accuracy averages the rate of passing good reps and the rate of catching
+faulty reps for each person. The mean gives each person equal weight. The last
+three rows pool reps across people.
+
+Only four people had nonzero differences. The study required at least six to
+claim an improvement. The results also can't establish equivalence. Participants
+performed instructed faults in a fixed order, so the model could learn the
+sequence instead of adapting to the person. The team reviewed the labels without
+a recorded independent second review.
+
+## Explore the comparison
+
+- **Watch** — Clone the repository with `demo/media/` and open `demo/index.html`
+  locally in a browser. No Python or server is needed. GitHub shows the
+  [HTML source](demo/index.html). Select **P02**, then play **rep 4** and **rep 5**.
+  The single-rep model flags both. History passes both, missing a shallow squat
+  on rep 4 and clearing a false alarm on rep 5.
+- **Inspect** — Read the [capture protocol](docs/capture_protocol.md) and
+  [web validation data card](docs/data_card_web_validation.md). The
+  [published dataset](https://doi.org/10.5281/zenodo.25166739) covers 92 web reps
+  and 19 reps from one consenting participant. On the web clips, the single-rep
+  model scored 91 reps and the history model scored 43, so their scores describe
+  different subsets.
+- **Run** — The [offline tests](#tests) need only the [Python setup](#setup).
+  With the [public training data](#public-data-rehab26-viewangles), run
+  `check-public --view 35 --pose-source released`, `features --split public` and
+  `train`. Pilot and final feature
+  extraction require private files. The [bundled model](model/bundle.pkl) alone
+  cannot reproduce the final evaluation, which requires the frozen run artifacts
+  and locked private inputs.
+
+## How it works
+
+1. [Feature extraction](src/features.py) uses supplied rep boundaries and pose
+   landmarks to measure each squat, including knee and hip flexion, torso tilt
+   and knee spacing relative to ankle spacing.
+2. [Training](src/train.py) selects logistic regression models by holding out one
+   person at a time on REHAB26-ViewAngles. The history model adds a summary of
+   three other reps and the signed and absolute differences from that summary.
+   Training samples history without using rep order. At test time the model
+   uses the three preceding reps.
+3. [Evaluation](src/evaluate.py) compares frozen predictions on the same reps.
+   The first three reps per person account for 12 warm-ups. Two more reps lack
+   usable pose data, leaving six subsequent reps without complete history.
+   **History only** tests how much the previous reps predict without the current
+   movement. **Smoothed** tests whether simply blending the current single-rep
+   probability with the previous three probabilities achieves the same gain.
+
+All commands start in the project root unless a block changes directories.
 
 ## Published data
 
@@ -123,6 +181,8 @@ is rejected rather than rescaled again.
 
 The dataset is licensed CC BY-NC 4.0.
 
+Return to the project root before running the CLI.
+
 ## Storage layout
 
 `data/` and `results/` are ignored by git. Paths marked **private** must stay on
@@ -132,7 +192,7 @@ the team.
 | Path | Contents | Access |
 | --- | --- | --- |
 | `data/public/rehab26/` | Official release metadata, pose archive, and `videos.zip` | Public source, not redistributed |
-| `data/local/admin/` | Consent forms, participant key, course correspondence | **Private** |
+| `data/local/admin/` | Consent forms, participant key | **Private** |
 | `data/local/pilot/` | `sessions.csv`, `reps.csv`, pilot videos, annotation material | **Private** |
 | `data/local/final/` | `sessions.csv`, `reps.csv`, test videos, annotation material, `capture_lock.json` | **Private** |
 | `data/derived/pilot/` | `features.csv`, `qc.json`, `landmark_check.png` | **Private** |
@@ -149,13 +209,14 @@ person's specific permission.
 
 ## Commands
 
-Run the setup commands first, then the rest as their inputs become available:
+Run the setup commands first, then the rest as their inputs become available.
+The [capture protocol](docs/capture_protocol.md) documents the 35° camera angle,
+labeling criteria, and required manifests for the final evaluation.
 
 ```sh
 python -m unittest discover -s tests
 python -m src features --split pilot
-# Use the pilot-approved angle (35, 45 or 55) and pose source.
-python -m src check-public --view 45 --pose-source released
+python -m src check-public --view 35 --pose-source released
 python -m src features --split public
 python -m src features --split final
 python -m src features --split final --lock-capture
@@ -172,8 +233,6 @@ python -m src evaluate
 | `evaluate` | Scores the locked test set once and writes `results/final/` |
 
 Each command exits nonzero on failure and names the failing path or rep key.
-Commands whose module is not yet implemented exit nonzero and name the missing
-module.
 
 ## Tests
 

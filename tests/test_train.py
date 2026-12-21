@@ -451,10 +451,11 @@ class RealSelectTieTests(unittest.TestCase):
         self.assertEqual((b["summary"], b["sampler"], b["phase"], b["C"], b["threshold"]), target)
 
     def test_2_2_remaining_tie_order(self):
-        fn = lambda m, ph, su, sa, C, thr, w: (0.9, 5)  # everything ties, equal hits
+        # With scores and transition hits tied, prefer 0.50, then median, then ordered,
+        # then the smallest C. The proposed model's tie-break ignores phase features.
+        fn = lambda m, ph, su, sa, C, thr, w: (0.9, 5)
         with forced(fn):
             b = t.select_proposed(self.ev, {})["best"]
-        # threshold 0.50, median over mean, ordered over order-blind, smaller C (phase unconstrained by the spec rules)
         self.assertEqual((b["threshold"], b["summary"], b["sampler"], b["C"]), (0.5, "median", "ordered", 0.01))
 
     def test_2_3_history_only_uses_proposed_summary_and_common_phase(self):
